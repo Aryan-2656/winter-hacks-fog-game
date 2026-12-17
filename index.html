@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fog test scene</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+      #glare { position: fixed; inset: 0; background: #e8ecef; opacity: 0; pointer-events: none; }
+      #hud {
+        position: fixed; left: 16px; bottom: 16px; color: #cfd3d6;
+        font: 14px/1.5 monospace; pointer-events: none; text-shadow: 0 0 4px #000;
+      }
+      #start {
+        position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+        color: #ddd; font: 18px monospace; background: rgba(0,0,0,0.6); cursor: pointer;
+        text-align: center; line-height: 1.8;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="glare"></div>
+    <div id="hud"></div>
+    <div id="start"><div>click to start<br /><small>W speed up · S brake · L low/high beam · mouse look · Esc release mouse</small></div></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
