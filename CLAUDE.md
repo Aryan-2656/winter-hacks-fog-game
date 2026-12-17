@@ -41,8 +41,8 @@ Controls: `W` speed up, `S` brake, `L` low/high beam, `P` phone, `E` interact, m
 
 ## What exists right now
 
-- **Built:** endless road, fog, low and high beam, driving and braking, full car interior (front and back), working speedometer and beam lights
-- **Not built:** the scene system, truck, crash, phone, rewind, sound, any story text
+- **Built:** start menu and pause screen (code in `src/ui/`, words in `src/story/menu.ts`), endless road, fog, low and high beam, driving and braking, full car interior (front and back), working speedometer and beam lights, a truck that brakes in front of you, and the crash and reset (placeholder truck, bang and crash screen, all in `src/drive/`)
+- **Not built:** the scene system, phone, proper rewind effect, proper sound, any story text
 
 **About the scene system:** each scene will get its own folder in `src/scenes/`, they'll play in order, and `?scene=dhaba` will jump straight to one. Aryan is setting this up. If `src/scenes/` doesn't exist after you pull, **don't build your own version of it.** Work on your mechanics, assets or text in your own folders until it's there.
 

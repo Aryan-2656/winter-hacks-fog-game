@@ -100,6 +100,33 @@ export const CONFIG = {
 
   ambientLight: 0.25,
 
+  // The truck that brakes in front of you. Gaps are bumper to bumper, in metres.
+  truck: {
+    firstWait: [5, 9], // seconds of driving before the first truck
+    nextWait: [7, 14], // and before each one after that
+    spawnGap: 80, // how far ahead it appears, hidden in the fog
+    closingSpeed: 6, // m/s you gain on it until its tail lights show
+    lockGap: 48, // from here on it drives at its own speed
+    brakeGap: 32, // get this close and it brakes. Smaller = harder
+    followTime: [4, 7], // if you sit behind it, it brakes anyway after this many seconds
+    patience: 4, // drop back for this long and it slows down until you catch up
+    brakeDecel: 7, // m/s²
+    leaveAccel: 3.5, // m/s² when it drives off after you've stopped
+    carFront: 2.35, // distance from your car's origin to its front
+    // Red, green, blue. Above 1 makes it shine through the fog.
+    tailLight: {
+      idle: [2.2, 0.06, 0.03],
+      braking: [8, 0.35, 0.15],
+    },
+  },
+
+  crash: {
+    volume: 0.5, // of the bang, 0 to 1
+    textAfter: 1.2, // seconds of pure black before "Let's try that again."
+    resetAfter: 5, // seconds until you're driving again
+    messageTime: 3.5, // how long "You stopped" stays up
+  },
+
   look: {
     sensitivity: 0.0022,
     maxYaw: 2.5, // radians, about 140 degrees each way: enough to look over your shoulder

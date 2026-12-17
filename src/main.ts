@@ -4,6 +4,8 @@ import { Road } from "./drive/road";
 import { Car } from "./drive/car";
 import { Input } from "./drive/input";
 import { FogRenderer } from "./drive/fog";
+import { Encounter } from "./drive/encounter";
+import { Menu } from "./ui/menu";
 
 const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(CONFIG.render.pixelRatio);
@@ -31,13 +33,9 @@ const car = new Car(camera);
 scene.add(car.group);
 
 const input = new Input(renderer.domElement, () => car.toggleBeam());
+const encounter = new Encounter(scene, car);
 
-// Click to grab the mouse
-const startEl = document.getElementById("start")!;
-startEl.addEventListener("click", () => renderer.domElement.requestPointerLock());
-document.addEventListener("pointerlockchange", () => {
-  startEl.style.display = document.pointerLockElement ? "none" : "flex";
-});
+const menu = new Menu(renderer.domElement);
 
 const hudEl = document.getElementById("hud")!;
 
@@ -47,15 +45,20 @@ window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-if (import.meta.env.DEV) Object.assign(window, { __car: car, __input: input });
+if (import.meta.env.DEV) {
+  Object.assign(window, { __car: car, __input: input, __encounter: encounter, __menu: menu });
+}
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.1);
+  const frame = Math.min(clock.getDelta(), 0.1);
+  // Nothing moves while the menu is up.
+  const dt = menu.playing ? frame : 0;
 
   car.update(dt, input);
+  encounter.update(dt);
   road.update(car.group.position.z);
-  fog.update(dt, car.highBeam);
+  fog.update(frame, car.highBeam);
 
   hudEl.textContent = `${Math.round(car.speedKmh)} km/h · ${car.highBeam ? "HIGH" : "low"} beam · visibility ~${Math.round(fog.visibility)} m`;
 
