@@ -6,6 +6,8 @@ dist
 
 # Claude Code personal settings
 .claude/settings.local.json
+# Each teammate's name and assigned work, saved by their Claude
+CLAUDE.local.md
 
 # Private planning notes, not for the public repo
 GAME_CONTEXT.md

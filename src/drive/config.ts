@@ -8,24 +8,25 @@ export const CONFIG = {
     fov: 70,
   },
 
+  // The fog, once for each beam. `visibility` is the number that matters most for braking.
   fog: {
-    // Colour of the fog at night under low beam.
-    color: 0x2a2d30,
-    // Linear fog: objects start fading at `near` and are fully hidden at `far`.
-    // `far` is roughly "how far you can see". 20 to 40 is thick fog, 100 is light fog.
-    near: 3,
-    far: 35,
-  },
-
-  highBeamGlare: {
-    // High beam lights up the fog in front of you and turns it into a white wall.
-    fogColor: 0x9a9ea2,
-    // Multiplies fog.far: high beam makes you see LESS, not more.
-    visibilityFactor: 0.6,
-    // White overlay over the whole screen, 0 to 1.
-    overlayOpacity: 0.28,
-    // How fast the glare fades in and out (per second).
-    fadeSpeed: 6,
+    low: {
+      visibility: 42, // metres. Objects are gone by about here
+      color: 0x22262b, // what things fade into
+      glow: 1.2, // how much the headlights light up the fog
+      beamTop: -0.02, // how high the beam reaches. Below 0 = stays under your line of sight
+    },
+    high: {
+      visibility: 20,
+      color: 0x5d6267,
+      glow: 2.6,
+      beamTop: 0.22, // reaches into your line of sight, hence the white wall
+    },
+    beamColor: 0xfff2d8,
+    // Lights (like tail lights) can be seen this many times further than objects.
+    lightReach: 1.4,
+    wisps: 0.6, // 0 = smooth fog, 1 = very patchy
+    switchSpeed: 6, // how fast the fog changes when you press L
   },
 
   car: {
@@ -55,6 +56,29 @@ export const CONFIG = {
     eyeHeight: 1.15,
   },
 
+  interior: {
+    colors: {
+      dashboard: 0x1c1c1e,
+      trim: 0x2a2a2d,
+      headliner: 0x302d29, // roof lining and pillars, a dusty beige-grey
+      door: 0x1f1f22,
+      seat: 0x262320,
+      steeringWheel: 0x121213,
+      bodyPaint: 0x1c1e22, // bonnet and side mirrors
+    },
+    // Faint glow from the instrument cluster onto the dashboard and wheel.
+    clusterGlow: { color: 0xffb070, intensity: 0.6, distance: 1.2 },
+    // How much the inside of the car glows on its own, so it isn't pitch black. 0 to 1.
+    selfLight: 0.4,
+  },
+
+  dashboard: {
+    maxKmh: 140,
+    // Canvas resolution of the cluster. Low on purpose, for the PS1 look.
+    textureWidth: 256,
+    textureHeight: 96,
+  },
+
   headlights: {
     low: {
       intensity: 140,
@@ -78,7 +102,9 @@ export const CONFIG = {
 
   look: {
     sensitivity: 0.0022,
-    maxYaw: 1.5, // radians, about 85 degrees each way
+    maxYaw: 2.5, // radians, about 140 degrees each way: enough to look over your shoulder
     maxPitch: 0.6,
+    // Starting view tilt. Slightly down, so both the road and the speedometer are in view.
+    startPitch: -0.1,
   },
 } as const;

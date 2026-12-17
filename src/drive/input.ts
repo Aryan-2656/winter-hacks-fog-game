@@ -3,7 +3,7 @@ import { CONFIG } from "./config";
 export class Input {
   private keys = new Set<string>();
   yaw = 0;
-  pitch = 0;
+  pitch: number = CONFIG.look.startPitch;
 
   constructor(private canvas: HTMLCanvasElement, onToggleBeam: () => void) {
     window.addEventListener("keydown", (e) => {

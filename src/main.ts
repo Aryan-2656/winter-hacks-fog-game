@@ -3,6 +3,7 @@ import { CONFIG } from "./drive/config";
 import { Road } from "./drive/road";
 import { Car } from "./drive/car";
 import { Input } from "./drive/input";
+import { FogRenderer } from "./drive/fog";
 
 const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(CONFIG.render.pixelRatio);
@@ -10,13 +11,11 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const baseFog = new THREE.Color(CONFIG.fog.color);
-const glareFog = new THREE.Color(CONFIG.highBeamGlare.fogColor);
-const fog = new THREE.Fog(baseFog.clone(), CONFIG.fog.near, CONFIG.fog.far);
-scene.fog = fog;
-scene.background = fog.color;
+const fog = new FogRenderer(renderer);
 
-scene.add(new THREE.HemisphereLight(0x8090a0, 0x202020, CONFIG.ambientLight));
+const ambient = new THREE.HemisphereLight(0x8090a0, 0x202020, CONFIG.ambientLight);
+ambient.layers.enableAll();
+scene.add(ambient);
 
 const camera = new THREE.PerspectiveCamera(
   CONFIG.render.fov,
@@ -40,9 +39,7 @@ document.addEventListener("pointerlockchange", () => {
   startEl.style.display = document.pointerLockElement ? "none" : "flex";
 });
 
-const glareEl = document.getElementById("glare")!;
 const hudEl = document.getElementById("hud")!;
-let glare = 0;
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -50,7 +47,7 @@ window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-if (import.meta.env.DEV) Object.assign(window, { __car: car });
+if (import.meta.env.DEV) Object.assign(window, { __car: car, __input: input });
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -58,16 +55,9 @@ renderer.setAnimationLoop(() => {
 
   car.update(dt, input);
   road.update(car.group.position.z);
+  fog.update(dt, car.highBeam);
 
-  // High beam glare fades in and out
-  const g = CONFIG.highBeamGlare;
-  const target = car.highBeam ? 1 : 0;
-  glare += (target - glare) * Math.min(1, g.fadeSpeed * dt);
-  fog.color.copy(baseFog).lerp(glareFog, glare);
-  fog.far = CONFIG.fog.far * (1 - (1 - g.visibilityFactor) * glare);
-  glareEl.style.opacity = String(glare * g.overlayOpacity);
+  hudEl.textContent = `${Math.round(car.speedKmh)} km/h · ${car.highBeam ? "HIGH" : "low"} beam · visibility ~${Math.round(fog.visibility)} m`;
 
-  hudEl.textContent = `${Math.round(car.speedKmh)} km/h · ${car.highBeam ? "HIGH" : "low"} beam · visibility ~${Math.round(fog.far)} m`;
-
-  renderer.render(scene, camera);
+  fog.render(scene, camera, car.group);
 });
