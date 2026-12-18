@@ -52,7 +52,7 @@ export function buildDetails(g: THREE.Group, { dx, wsTilt, wsBottom, lift }: Fra
 
   // ── Centre air vents: a frame, a dark opening and angled slats
   const vent = (x: number, y: number) => {
-    const w = 0.13, h = 0.065;
+    const w = 0.11, h = 0.065;
     ks.rbox(w, h, 0.02, 0.008, frame, x, y, STACK);
     ks.box(w - 0.016, h - 0.016, 0.005, hole, x, y, STACK + 0.011);
     for (let i = -1; i <= 1; i++) {
@@ -60,11 +60,35 @@ export function buildDetails(g: THREE.Group, { dx, wsTilt, wsBottom, lift }: Fra
     }
     ks.box(0.014, 0.009, 0.01, knob, x, y, STACK + 0.02); // the little tab you aim it with
   };
-  vent(-0.08, 0.715);
-  vent(0.08, 0.715);
+  vent(-0.094, 0.715);
+  vent(0.094, 0.715);
 
-  // Hazard switch between the vents
-  ks.box(0.03, 0.018, 0.012, knob, 0, 0.672, STACK + 0.006);
+  // Hazard switch: the red triangle button at the top of the stack, between the vents and above the
+  // radio, where many cars have it. The triangle lights up softly red while the hazards are on.
+  ks.rbox(0.07, 0.046, 0.01, 0.01, accent, 0, 0.715, STACK);
+  ks.rbox(0.06, 0.036, 0.014, 0.008, knob, 0, 0.715, STACK + 0.004);
+  const hazardGlyph = makeLabel(32, 28, (ctx) => {
+    ctx.fillStyle = "#101012";
+    ctx.fillRect(0, 0, 32, 28);
+    ctx.strokeStyle = "#c8402e";
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "miter";
+    ctx.beginPath();
+    ctx.moveTo(16, 3);
+    ctx.lineTo(29, 25);
+    ctx.lineTo(3, 25);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, 11);
+    ctx.lineTo(23, 21);
+    ctx.lineTo(9, 21);
+    ctx.closePath();
+    ctx.stroke();
+  });
+  const hazardGlyphMat = glowMat(0xffffff, 0.5, hazardGlyph);
+  ks.add(new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.034), hazardGlyphMat), 0, 0.715, STACK + 0.0115);
 
   // ── Radio: a dim amber display, buttons and two knobs
   // A gloss-black surround with a satin rim holds the vents, radio and climate controls together
@@ -323,6 +347,11 @@ export function buildDetails(g: THREE.Group, { dx, wsTilt, wsBottom, lift }: Fra
   let angle = 0, velocity = 0, time = 0;
 
   return {
+    // The hazard button's triangle: dim when off, a soft red glow when the hazards are on
+    setHazards(on: boolean) {
+      const v = on ? 2.1 : 0.5;
+      hazardGlyphMat.color.setRGB(v, on ? v * 0.7 : v, on ? v * 0.7 : v);
+    },
     update(dt: number, accel: number, speed: number) {
       if (dt === 0) return;
       time += dt;

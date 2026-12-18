@@ -14,6 +14,8 @@ export interface Interior {
   clusterMount: { position: THREE.Vector3; tilt: number };
   // Call every frame. accel is the car's acceleration in m/s² (negative when braking).
   update(dt: number, accel: number, speed: number): void;
+  // Lights the hazard button's red triangle on the centre stack, or dims it.
+  setHazards(on: boolean): void;
 }
 
 export function buildInterior(): Interior {
@@ -614,5 +616,5 @@ export function buildInterior(): Interior {
   }
 
   const details = buildDetails(g, { dx, wsTilt, wsBottom, lift });
-  return { group: g, clusterMount, update: details.update };
+  return { group: g, clusterMount, update: details.update, setHazards: details.setHazards };
 }

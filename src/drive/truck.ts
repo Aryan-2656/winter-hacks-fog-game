@@ -13,6 +13,8 @@ export class Truck {
   private lampMaterial = new THREE.MeshBasicMaterial();
   private lamps: THREE.Mesh[] = [];
   private glow: THREE.PointLight;
+  private cloth = new THREE.Group();
+  private clothMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   constructor() {
     const mat = (color: number) => new THREE.MeshLambertMaterial({ color });
@@ -150,6 +152,17 @@ export class Truck {
     k.rbox(2.4, 0.3, 0.25, 0.08, steel, 0, 0.95, -7.55); // front bumper
     for (const x of [-0.75, 0.75]) k.box(0.3, 0.2, 0.03, mat(0x6a6247), x, 1.45, -7.56); // headlamps, off
 
+    // ── A reflective cloth knotted to the tailgate and hanging down it, shown only when asked for
+    // (see setCloth). Bright enough to read through fog, like the tail lamps.
+    {
+      const ck = new Kit(this.cloth);
+      ck.box(0.36, 0.78, 0.015, this.clothMaterial, 0, 0, 0, [0.04, 0, 0.06]);
+      ck.box(0.16, 0.5, 0.012, this.clothMaterial, 0.14, -0.1, 0.012, [0.0, 0, -0.1]); // a second fold
+      ck.ball(0.06, this.clothMaterial, 0, 0.4, 0.02, 0); // the knot
+      k.add(this.cloth, 0.55, 1.45, 0.07);
+      this.cloth.visible = false;
+    }
+
     this.glow = new THREE.PointLight(0xff2010, 1, 9, 1);
     this.glow.layers.enableAll();
     this.glow.position.set(0, 0.9, 0.7);
@@ -167,6 +180,12 @@ export class Truck {
   // light and make three.js recompile every shader (a stutter) when it comes back.
   hide() {
     this.group.position.y = -1000;
+  }
+
+  // The reflective cloth on the tailgate. `colour` is red, green, blue; above 1 it shines through fog.
+  setCloth(on: boolean, colour: readonly number[] = [3, 0.14, 0.07]) {
+    this.cloth.visible = on;
+    this.clothMaterial.color.setRGB(colour[0], colour[1], colour[2]);
   }
 
   setBraking(on: boolean) {

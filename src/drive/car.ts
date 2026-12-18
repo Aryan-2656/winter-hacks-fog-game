@@ -4,6 +4,10 @@ import type { Input } from "./input";
 import { buildInterior, type Interior } from "./interior";
 import { Dashboard } from "./dashboard";
 import { INTERIOR_LAYER } from "./fog";
+import { Mist } from "./mist";
+import { click } from "../audio/cabin";
+import { showToast } from "../ui/toast";
+import { TOASTS } from "../story/toasts";
 
 // The player's car: a simple interior, the camera at the driver's eyes,
 // headlights, and speed. It drives itself down the left lane.
@@ -11,6 +15,17 @@ export class Car {
   group = new THREE.Group();
   speed = CONFIG.car.startSpeedKmh / 3.6; // m/s
   highBeam = false;
+  fogLamps = false; // F
+  hazards = false; // H
+  demister = false; // C
+  mist = new Mist();
+  // Which lane the car is heading for. A and D change it. 0 = its own lane, the left one.
+  laneX: number = CONFIG.road.laneX;
+  private heading = 0; // radians the car is turned: + is towards the right of the road
+  private blink = 0; // seconds, for the hazard lights
+  private blinkLit = false;
+  private fogSpots: THREE.SpotLight[] = [];
+  private hazardMaterial = new THREE.MeshBasicMaterial();
 
   private lights: THREE.SpotLight[] = [];
   private dashboard = new Dashboard();
@@ -36,6 +51,29 @@ export class Car {
       this.lights.push(light);
     }
     this.applyBeam();
+
+    // Fog lamps: low and wide, under the bumper. Always in the scene, just turned to 0 when off, because
+    // adding or removing a light makes three.js recompile every shader (a stutter).
+    const f = CONFIG.fogLamps;
+    for (const x of [-0.6, 0.6]) {
+      const lamp = new THREE.SpotLight(0xfff2d8, 0, f.distance, f.angle, f.penumbra, 1);
+      lamp.layers.enableAll();
+      lamp.position.set(x, 0.3, -2.47);
+      lamp.target.position.set(x, 0, -f.aimDistance);
+      this.group.add(lamp, lamp.target);
+      this.fogSpots.push(lamp);
+    }
+
+    // Hazard lamps at the four corners, on the world layer so they are fogged and glow like any lamp.
+    const amber = new THREE.BoxGeometry(0.2, 0.1, 0.05);
+    for (const [x, y, z] of [[-0.78, 0.62, -2.44], [0.78, 0.62, -2.44], [-0.78, 0.78, CONFIG.follower.carBack], [0.78, 0.78, CONFIG.follower.carBack]]) {
+      const m = new THREE.Mesh(amber, this.hazardMaterial);
+      m.position.set(x, y, z);
+      this.group.add(m);
+    }
+    this.hazardMaterial.color.setRGB(0.15, 0.06, 0);
+
+    this.group.add(this.mist.mesh);
   }
 
   get speedKmh() {
@@ -45,23 +83,119 @@ export class Car {
   toggleBeam() {
     this.highBeam = !this.highBeam;
     this.applyBeam();
+    showToast(this.highBeam ? TOASTS.highBeam : TOASTS.lowBeam);
   }
 
   update(dt: number, input: Input) {
     const c = CONFIG.car;
+    this.switches(dt, input);
     const before = this.speed;
     if (input.isDown("KeyW")) this.speed += c.accel * dt;
     else if (input.isDown("KeyS")) this.speed -= c.brakeDecel * dt;
     else this.speed -= c.coastDecel * dt;
     this.speed = Math.min(Math.max(this.speed, 0), c.maxSpeedKmh / 3.6);
 
-    this.group.position.z -= this.speed * dt;
+    this.steer(dt);
 
-    this.dashboard.update(this.speedKmh, this.highBeam);
+    this.dashboard.update(this.speedKmh, this.highBeam, {
+      fog: this.fogLamps,
+      hazard: this.hazards,
+      hazardLit: this.blinkLit,
+      demist: this.demister,
+    });
     this.interior.update(dt, dt > 0 ? (this.speed - before) / dt : 0, this.speed);
 
     this.camera.rotation.y = input.yaw;
     this.camera.rotation.x = input.pitch;
+  }
+
+  // The switches that aren't held down: fog lamps, hazards, demister, and the lane keys.
+  private switches(dt: number, input: Input) {
+    if (dt === 0) {
+      // Paused: ignore key presses that happen now, so they don't all fire when you carry on
+      for (const code of ["KeyF", "KeyH", "KeyC", "KeyA", "KeyD"]) input.justPressed(code);
+      return;
+    }
+    if (input.justPressed("KeyF")) {
+      this.fogLamps = !this.fogLamps;
+      click();
+      showToast(this.fogLamps ? TOASTS.fogLampsOn : TOASTS.fogLampsOff);
+      const f = CONFIG.fogLamps;
+      for (const lamp of this.fogSpots) lamp.intensity = this.fogLamps ? f.intensity : 0;
+    }
+    if (input.justPressed("KeyH")) {
+      this.hazards = !this.hazards;
+      this.blink = 0;
+      this.blinkLit = this.hazards;
+      this.interior.setHazards(this.hazards);
+      click();
+      showToast(this.hazards ? TOASTS.hazardsOn : TOASTS.hazardsOff);
+    }
+    if (input.justPressed("KeyC")) {
+      this.demister = !this.demister;
+      click(0.1, 1300);
+      showToast(this.demister ? TOASTS.demisterOn : TOASTS.demisterOff);
+    }
+    if (input.justPressed("KeyD")) this.laneX = CONFIG.lane.rightX;
+    if (input.justPressed("KeyA")) this.laneX = CONFIG.road.laneX;
+
+    // Hazards blink, with a tick for each beat like the real relay
+    if (this.hazards) {
+      this.blink += dt;
+      const lit = (this.blink * CONFIG.hazards.blinkHz) % 1 < 0.5;
+      if (lit !== this.blinkLit) {
+        this.blinkLit = lit;
+        click(0.07, lit ? 2200 : 1500);
+      }
+    } else this.blinkLit = false;
+    const h = CONFIG.hazards.colour;
+    if (this.blinkLit) this.hazardMaterial.color.setRGB(h[0], h[1], h[2]);
+    else this.hazardMaterial.color.setRGB(0.15, 0.06, 0);
+
+    this.mist.update(dt, this.demister);
+  }
+
+  // Steering towards the chosen lane: aim the car across, drive, then straighten up. The sideways
+  // movement is the forward speed times the sine of the heading, so no speed means no sideways.
+  private steer(dt: number) {
+    const L = CONFIG.lane;
+    const err = this.laneX - this.group.position.x;
+    const grip = Math.min(this.speed / L.fullSteerSpeed, 1); // barely steers while crawling
+    const target = Math.min(Math.max(err * L.steerGain, -L.maxHeading), L.maxHeading) * grip;
+    this.heading += (target - this.heading) * Math.min(1, L.response * dt);
+    if (Math.abs(err) < 0.02 && Math.abs(this.heading) < 0.01) {
+      this.heading = 0;
+      this.group.position.x = this.laneX;
+    }
+    this.group.position.z -= this.speed * Math.cos(this.heading) * dt;
+    this.group.position.x += this.speed * Math.sin(this.heading) * dt;
+    this.group.rotation.y = -this.heading; // the whole car turns, and the view with it
+  }
+
+  // The turn right now, for the recorder.
+  get yaw() {
+    return this.group.rotation.y;
+  }
+
+  setYaw(rotationY: number) {
+    this.group.rotation.y = rotationY;
+    this.heading = -rotationY;
+  }
+
+  // A fresh try: everything the player switched on is off again, and the car is back in its lane.
+  resetControls() {
+    this.fogLamps = false;
+    this.hazards = false;
+    this.demister = false;
+    this.blinkLit = false;
+    this.interior.setHazards(false);
+    for (const lamp of this.fogSpots) lamp.intensity = 0;
+    this.hazardMaterial.color.setRGB(0.15, 0.06, 0);
+    this.mist.reset();
+    this.laneX = CONFIG.road.laneX;
+    this.group.position.x = CONFIG.road.laneX;
+    this.heading = 0;
+    this.group.rotation.y = 0;
   }
 
   private applyBeam() {

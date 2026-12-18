@@ -37,14 +37,22 @@ A short first-person game in the browser about driving in north Indian winter fo
 
 The first drive goes wrong. The tape rewinds: *"Let's try that again."* The second drive is the same road, and this time the player has to make the right choices themselves. It ends warm.
 
-Controls: `W` speed up, `S` brake, `L` low/high beam, `P` phone, `E` interact, mouse to look. The car stays in its lane by itself.
+Controls: `W` speed up, `S` brake, `L` low/high beam, `F` fog lamps, `H` hazard lights, `C` demister, `A`/`D` change lane, `P` phone (not built), `E` interact (not built), mouse to look. The car stays in its lane by itself until you change lane.
 
 ## What exists right now
 
-- **Built:** start menu and pause screen (code in `src/ui/`, words in `src/story/menu.ts`), endless road, fog, low and high beam, driving and braking, full car interior (front and back), working speedometer and beam lights, a truck that brakes in front of you, and the crash and reset (placeholder truck, bang and crash screen, all in `src/drive/`)
-- **Not built:** the scene system, phone, proper rewind effect, proper sound, any story text
+- **Built:**
+  - Start menu and pause screen (`src/ui/`, words in `src/story/menu.ts`).
+  - The scene system (`src/scenes/`), with one fog driving scene so far.
+  - Endless road, plan-driven fog, low and high beam, driving and braking, steering between lanes (it turns the car, and only when moving), fog lamps, hazard lights, windscreen mist and a demister.
+  - A full car interior with a working speedometer, rev counter, beam, fog, demister and turn-signal lights, and a hazard button on the centre stack.
+  - Switch text on screen ("fog lamps on", "hazard lights on"). Words and timing in `src/story/toasts.ts`.
+  - Traffic: a truck that brakes in front of you, a slow truck, oncoming cars, and a car that comes up behind if you stop on the road. Code in `src/drive/encounter.ts` and `vehicles.ts`; tuning in `src/drive/config.ts`.
+  - Crash, then a crash screen that says what went wrong and what to do next time, then a "try again" button, a tape rewind, and a second drive where the truck has a red cloth. Words in `src/story/rewind.ts`, `hazards.ts` and `drives.ts`.
+  - Small sound effects (bang, rewind whoosh, switch clicks, horn) made in code in `src/audio/` and `src/drive/`.
+- **Not built:** the phone, interact (`E`), proper sound design, the other scenes, any story text beyond the lines above
 
-**About the scene system:** each scene will get its own folder in `src/scenes/`, they'll play in order, and `?scene=dhaba` will jump straight to one. Aryan is setting this up. If `src/scenes/` doesn't exist after you pull, **don't build your own version of it.** Work on your mechanics, assets or text in your own folders until it's there.
+**About the scene system:** each scene has its own folder in `src/scenes/`. They'll play in order, and `?scene=dhaba` will jump straight to one. If you add a scene, copy how `src/scenes/fog/` is set up.
 
 ## Stay in your part
 

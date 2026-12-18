@@ -1,5 +1,6 @@
 import { CONFIG } from "./config";
 import { REWIND } from "../story/rewind";
+import { HAZARDS } from "../story/hazards";
 
 // What the player sees and hears when a drive ends. Kept simple on purpose:
 // the proper rewind effect and sound design can replace this later.
@@ -8,6 +9,8 @@ export class CrashScreen {
   private title = document.createElement("div");
   private detail = document.createElement("div");
   private message = document.createElement("div");
+  private button = document.createElement("button");
+  onRetry: () => void = () => {};
 
   constructor() {
     const text = "font-family: monospace; color: #cfd3d6; text-shadow: 0 0 4px #000; text-align: center;";
@@ -15,8 +18,19 @@ export class CrashScreen {
 
     this.black.style.cssText = `${overlay} ${text} inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;`;
     this.title.style.cssText = "font-size: 22px; opacity: 0; transition: opacity 0.8s;";
-    this.detail.style.cssText = "font-size: 14px; color: #7d8286; opacity: 0; transition: opacity 0.8s;";
-    this.black.append(this.title, this.detail);
+this.detail.style.cssText = "font-size: 14px; line-height: 1.8; color: #9ba0a4; opacity: 0; transition: opacity 0.8s; white-space: pre-line; max-width: 52ch;";
+    this.button.textContent = REWIND.tryAgain;
+    this.button.style.cssText =
+      "margin-top: 22px; padding: 10px 26px; background: transparent; color: #cfd3d6; border: 1px solid #cfd3d6;" +
+      "font: inherit; font-size: 14px; letter-spacing: 0.15em; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.8s;";
+    this.button.addEventListener("mouseenter", () => (this.button.style.background = "#1f2224"));
+    this.button.addEventListener("mouseleave", () => (this.button.style.background = "transparent"));
+    this.button.addEventListener("click", () => {
+      this.setButton(false);
+      document.querySelector("canvas")?.requestPointerLock()?.catch(() => {}); // back into the game
+      this.onRetry();
+    });
+    this.black.append(this.title, this.detail, this.button);
 
     this.message.style.cssText = `${overlay} ${text} left: 0; right: 0; top: 12%; font-size: 16px; transition: opacity 0.5s;`;
 
@@ -26,22 +40,45 @@ export class CrashScreen {
     document.body.insertBefore(this.message, start);
   }
 
-  crash(detail: string) {
+  private setButton(on: boolean) {
+    this.button.style.opacity = on ? "1" : "0";
+    this.button.style.pointerEvents = on ? "auto" : "none";
+  }
+
+  crash(detail: string, tip = "") {
     this.say("");
     this.title.textContent = "";
-    this.detail.textContent = detail;
+    const what = document.createElement("div");
+    what.textContent = detail;
+    const next = document.createElement("div");
+    next.style.cssText = "margin-top: 16px; color: #cfd3d6;";
+    next.textContent = tip ? `${HAZARDS.tipLabel}: ${tip}` : "";
+    this.detail.replaceChildren(what, next);
     this.black.style.transition = "none"; // to black instantly
     this.black.style.opacity = "1";
+    // The text and button fade in by themselves after a moment. They can't wait on the game loop:
+    // letting go of the mouse pauses it.
+    const delay = `${REWIND.detailAfter}s`;
+    this.detail.style.transition = `opacity 0.8s ${delay}`;
+    this.button.style.transition = `opacity 0.8s ${delay}`;
+    this.detail.style.opacity = "1";
+    this.button.style.opacity = "1";
+    this.button.style.pointerEvents = "auto";
+    this.black.style.zIndex = "20"; // over the pause screen, so the button can be clicked
+    this.black.style.pointerEvents = "auto";
+    // The mouse is locked to the game while you drive. Let go of it so you can click
+    document.exitPointerLock();
     playBang();
   }
 
   // Call every frame while crashed, with the seconds since the crash.
   tick(seconds: number) {
-    this.detail.style.opacity = seconds >= REWIND.detailAfter ? "1" : "0";
+    void seconds; // the fade-in is timed in CSS now
   }
 
   // Black with a line of text, fading in. Used between the rewind and the new drive.
   caption(line: string) {
+    this.detail.style.transition = "opacity 0.3s";
     this.detail.style.opacity = "0";
     this.title.textContent = line;
     this.title.style.transition = `opacity ${REWIND.captionFadeIn}s`;
@@ -61,6 +98,7 @@ export class CrashScreen {
 
   // Take the black away for the rewind, quickly, so the picture is there for it.
   reveal() {
+    this.black.style.pointerEvents = "none";
     this.black.style.transition = "opacity 0.35s";
     this.black.style.opacity = "0";
     this.title.style.opacity = "0";

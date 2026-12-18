@@ -4,7 +4,10 @@ import { REWIND } from "../story/rewind";
 export interface Frame {
   t: number; // seconds since the drive started
   carZ: number;
+  carX: number;
+  carYaw: number; // how far the car is turned, radians
   carSpeed: number; // m/s
+  others: number[]; // x, y, z of every other vehicle, one after another
   truckX: number;
   truckY: number; // -1000 when the truck is hidden
   truckZ: number;
@@ -50,6 +53,7 @@ export class RewindEffect {
   private label = document.createElement("div");
   private ctx: AudioContext | null = null;
   private whirr: OscillatorNode | null = null;
+  private band: BiquadFilterNode | null = null;
   private gain: GainNode | null = null;
 
   constructor() {
@@ -85,7 +89,8 @@ export class RewindEffect {
     this.bars.style.top = `${110 - roll * 135}%`;
     this.root.style.transform = `translateX(${Math.sin(now * 61) * 2}px)`;
     if (this.whirr && this.ctx) {
-      this.whirr.frequency.setTargetAtTime(160 + progress * 620, this.ctx.currentTime, 0.05);
+      this.whirr.frequency.setTargetAtTime(70 + progress * 90, this.ctx.currentTime, 0.1);
+      this.band?.frequency.setTargetAtTime(300 + progress * 900, this.ctx.currentTime, 0.1);
     }
   }
 
@@ -94,43 +99,44 @@ export class RewindEffect {
     this.stopSound();
   }
 
+  // A soft whoosh: noise through a band that sweeps up as the tape speeds, over a faint low hum.
+  // No buzzing tones, and it fades in and out so nothing clicks.
   private startSound() {
     try {
       const ctx = new AudioContext();
-      const osc = ctx.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.value = 160;
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 900;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      gain.gain.setTargetAtTime(REWIND.volume * 0.5, ctx.currentTime, 0.1);
-      // A wobble in the pitch, like a motor straining
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = 9;
-      const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 18;
-      lfo.connect(lfoGain).connect(osc.frequency);
-      // Tape hiss
-      const hiss = ctx.createBufferSource();
-      const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      gain.gain.setTargetAtTime(REWIND.volume, ctx.currentTime, 0.25);
+      gain.connect(ctx.destination);
+
+      const noise = ctx.createBufferSource();
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.5;
-      hiss.buffer = buf;
-      hiss.loop = true;
-      const hissFilter = ctx.createBiquadFilter();
-      hissFilter.type = "highpass";
-      hissFilter.frequency.value = 3500;
-      const hissGain = ctx.createGain();
-      hissGain.gain.value = REWIND.volume * 0.35;
-      hiss.connect(hissFilter).connect(hissGain).connect(ctx.destination);
-      osc.connect(filter).connect(gain).connect(ctx.destination);
-      osc.start();
-      lfo.start();
-      hiss.start();
+      let last = 0;
+      for (let i = 0; i < d.length; i++) {
+        last = last * 0.92 + (Math.random() * 2 - 1) * 0.08; // brown-ish noise: soft, no hiss
+        d[i] = last * 6;
+      }
+      noise.buffer = buf;
+      noise.loop = true;
+      const band = ctx.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = 300;
+      band.Q.value = 0.8;
+      noise.connect(band).connect(gain);
+
+      const hum = ctx.createOscillator();
+      hum.type = "sine";
+      hum.frequency.value = 70;
+      const humGain = ctx.createGain();
+      humGain.gain.value = 0.25;
+      hum.connect(humGain).connect(gain);
+
+      noise.start();
+      hum.start();
       this.ctx = ctx;
-      this.whirr = osc;
+      this.whirr = hum;
+      this.band = band;
       this.gain = gain;
     } catch {
       // No audio available: the picture still works
@@ -141,10 +147,11 @@ export class RewindEffect {
     const ctx = this.ctx;
     if (!ctx) return;
     // A click as the tape stops, then everything fades out
-    this.gain?.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
-    setTimeout(() => void ctx.close(), 400);
+    this.gain?.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+    setTimeout(() => void ctx.close(), 900);
     this.ctx = null;
     this.whirr = null;
+    this.band = null;
     this.gain = null;
   }
 }

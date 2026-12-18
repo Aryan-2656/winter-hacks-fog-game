@@ -6,19 +6,19 @@ export const REWIND = {
 
   // The crash, seconds
   detailAfter: 1.0, // black, then the line saying how fast you were going
-  holdBlack: 2.6, // how long it stays black before the tape starts
+  tryAgain: "try again", // the button on the crash screen
 
   // The rewind. It plays the drive backwards at this many times normal speed, but never shorter or
   // longer than these, so a short drive isn't a blink and a long one doesn't drag.
-  speedUp: 8,
-  minSeconds: 2.5,
-  maxSeconds: 6,
+  speedUp: 16,
+  minSeconds: 1.4,
+  maxSeconds: 3,
   label: "REW",
 
   // The caption, seconds
-  captionFadeIn: 0.9,
-  captionHold: 2.2,
-  captionFadeOut: 1.4, // the black lifting as the new drive starts
+  captionFadeIn: 0.7,
+  captionHold: 1.5,
+  captionFadeOut: 1.1, // the black lifting as the new drive starts
 
-  volume: 0.22, // of the tape whirr, 0 to 1
+  volume: 0.2, // of the tape whirr, 0 to 1
 };

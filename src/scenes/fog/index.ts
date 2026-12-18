@@ -14,13 +14,17 @@ export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
   let segment = segmentAt(plan, 0);
 
   return {
-    done: false,
+    // Over once you have got past the truck on a retry (see src/story/drives.ts)
+    get done() {
+      return encounter.finished;
+    },
 
     update(dt) {
       encounter.update(dt);
       const driven = startZ - car.group.position.z; // forward is -z
       segment = segmentAt(plan, driven);
       fog.setLowBeamVisibility(Math.min(segment.visibilityM, CONFIG.plan.maxVisibility));
+      fog.setFogLampBoost(car.fogLamps ? CONFIG.fogLamps.visibilityBoost : 0);
     },
 
     dispose() {

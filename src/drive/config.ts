@@ -247,6 +247,67 @@ export const CONFIG = {
     },
   },
 
+  // Fog lamps (F): two low, wide lamps under the bumper. With low beam they let you see a bit further.
+  // They don't help on high beam, which is still the worst choice.
+  fogLamps: {
+    visibilityBoost: 0.3, // 0.3 = see 30% further on low beam
+    intensity: 70,
+    distance: 26,
+    angle: 0.9,
+    penumbra: 0.9,
+    aimDistance: 9, // metres ahead where they hit the road
+  },
+
+  // Hazard lights (H): amber lamps at all four corners, blinking.
+  hazards: {
+    blinkHz: 1.5,
+    colour: [5, 2.1, 0.08], // red, green, blue. Above 1 it shines through fog
+  },
+
+  // The inside of the windscreen mists up (see mist.ts). C runs the demister.
+  mist: {
+    riseSeconds: 75, // from clear to fully misted
+    clearSeconds: 6, // with the demister on
+    maxOpacity: 0.93,
+  },
+
+  // Changing lane (A and D), to overtake or to get out of the way.
+  // The car steers itself towards the lane you pick: it turns, drives across at an angle, and straightens
+  // up. It only moves sideways as fast as it moves forward, so at a standstill it goes nowhere.
+  lane: {
+    rightX: 1.75, // the other lane's centre. The oncoming traffic is in it
+    steerGain: 0.2, // how hard it turns for each metre it is off its lane
+    maxHeading: 0.2, // radians: the most it will angle across the road, about 11 degrees
+    response: 3, // how quickly the car swings to a new heading. Higher = sharper
+    fullSteerSpeed: 4, // m/s: below this it steers less, so crawling speed barely moves you sideways
+  },
+
+  // Cars coming the other way in the right lane. In fog you see their lights, then the car, late.
+  traffic: {
+    gap: [5, 10], // seconds between one oncoming car and the next
+    speed: 15, // m/s
+    spawnDistance: 130, // how far ahead one appears
+    length: 3.8,
+  },
+
+  // A slow truck you can get stuck behind. It doesn't brake. It just won't go faster than this.
+  overtake: {
+    slowSpeed: 6.5, // m/s
+    turnOffAfter: 26, // seconds behind it before it turns off the road, so waiting works
+    length: 7.6,
+  },
+
+  // A car that comes up behind you if you stop on the road. Hazard lights make it slow down.
+  follower: {
+    after: 6, // seconds stopped on the road before one comes
+    speed: 13, // m/s
+    spawnDistance: 110,
+    seeHazardsAt: 75, // it only reacts if your hazards are on when it is this close
+    brakeDecel: 6,
+    waitAfterStop: 2.5, // seconds it waits behind you before going round
+    carBack: 1.95, // from your car's origin to your rear bumper
+  },
+
   crash: {
     volume: 0.5, // of the bang, 0 to 1
     messageTime: 3.5, // how long "You stopped" stays up

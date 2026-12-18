@@ -14,6 +14,8 @@ export class FogRenderer {
   visibility: number = CONFIG.fog.low.visibility;
 
   private blend = 0; // 0 = low beam, 1 = high beam
+  private lampBoost = 0; // fog lamps: how much further you see on low beam, eased
+  private targetLampBoost = 0;
   // Low-beam visibility right now, and where it's drifting to. High beam scales from it.
   private lowVisibility: number = CONFIG.fog.low.visibility;
   private targetLowVisibility: number = CONFIG.fog.low.visibility;
@@ -192,6 +194,11 @@ export class FogRenderer {
 
   // How far you can see on low beam, in metres. The fog drifts there over a few seconds.
   // High beam is always worse, by the same ratio as in CONFIG.fog.
+  // Fog lamps on or off: pass CONFIG.fogLamps.visibilityBoost, or 0. Only helps on low beam.
+  setFogLampBoost(boost: number) {
+    this.targetLampBoost = boost;
+  }
+
   setLowBeamVisibility(metres: number) {
     this.targetLowVisibility = metres;
   }
@@ -205,7 +212,8 @@ export class FogRenderer {
 
     const u = this.quad.material.uniforms;
     const highVisibility = this.lowVisibility * (high.visibility / low.visibility);
-    this.visibility = mix(this.lowVisibility, highVisibility);
+    this.lampBoost += (this.targetLampBoost - this.lampBoost) * Math.min(1, 4 * dt);
+    this.visibility = mix(this.lowVisibility, highVisibility) * (1 + this.lampBoost * (1 - this.blend));
     u.visibility.value = this.visibility;
     u.glow.value = mix(low.glow, high.glow);
     u.beamTop.value = mix(low.beamTop, high.beamTop);

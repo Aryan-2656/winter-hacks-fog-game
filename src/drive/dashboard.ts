@@ -15,6 +15,7 @@ export class Dashboard {
   private texture: THREE.CanvasTexture;
   private lastKmh = -1;
   private lastHigh: boolean | null = null;
+  private lastLamps = "";
   // The rev needle doesn't jump: it eases towards the engine's revs, so a gear change reads as the
   // revs falling away over a moment, like a real tacho.
   private rpm = 800;
@@ -40,7 +41,7 @@ export class Dashboard {
     );
   }
 
-  update(speedKmh: number, highBeam: boolean) {
+  update(speedKmh: number, highBeam: boolean, lamps: Lamps = NO_LAMPS) {
     const now = performance.now();
     const dt = Math.min((now - this.lastTime) / 1000, 0.1);
     this.lastTime = now;
@@ -48,14 +49,16 @@ export class Dashboard {
     const before = this.rpm;
     this.rpm += (target - this.rpm) * (1 - Math.exp(-dt / CONFIG.dashboard.revSettle));
     const kmh = Math.round(speedKmh);
-    if (kmh === this.lastKmh && highBeam === this.lastHigh && Math.abs(this.rpm - before) < 5) return;
+    const lampKey = `${lamps.fog}${lamps.hazard}${lamps.hazardLit}${lamps.demist}`;
+    if (kmh === this.lastKmh && highBeam === this.lastHigh && lampKey === this.lastLamps && Math.abs(this.rpm - before) < 5) return;
+    this.lastLamps = lampKey;
     this.lastKmh = kmh;
     this.lastHigh = highBeam;
-    this.draw(speedKmh, highBeam);
+    this.draw(speedKmh, highBeam, lamps);
     this.texture.needsUpdate = true;
   }
 
-  private draw(speedKmh: number, highBeam: boolean) {
+  private draw(speedKmh: number, highBeam: boolean, lamps: Lamps) {
     const ctx = this.ctx;
     const { textureWidth: w, textureHeight: h, maxKmh } = CONFIG.dashboard;
 
@@ -105,8 +108,14 @@ export class Dashboard {
     ctx.fillRect(183, 12, 2, 5);
 
     // ── Beam indicators: low beam in green, high beam in blue
-    drawBeamIcon(ctx, 146, 42, false, highBeam ? "#14301a" : "#3cff5a");
-    drawBeamIcon(ctx, 178, 42, true, highBeam ? "#3a8cff" : "#10213a");
+    drawBeamIcon(ctx, 148, 42, false, highBeam ? "#14301a" : "#3cff5a");
+    drawBeamIcon(ctx, 176, 42, true, highBeam ? "#3a8cff" : "#10213a");
+
+    // ── Fog lamps (amber), demister (teal), and the turn-signal arrows, which blink in step with the
+    // hazard lamps outside
+    drawFogIcon(ctx, 142, 63, lamps.fog ? "#ffb030" : "#3a2a10");
+    drawDemistIcon(ctx, 180, 63, lamps.demist ? TEAL : UNLIT);
+    drawTurnArrows(ctx, lamps.hazard && lamps.hazardLit);
   }
 }
 
@@ -175,6 +184,77 @@ function bigDial(
   ctx.stroke();
 }
 
+// Which of the switches are on, for the little lights in the cluster.
+export interface Lamps {
+  fog: boolean;
+  hazard: boolean;
+  hazardLit: boolean; // the blink: on for half of each beat
+  demist: boolean;
+}
+const NO_LAMPS: Lamps = { fog: false, hazard: false, hazardLit: false, demist: false };
+
+// A lamp with three rays and a wavy line through them: the fog lamp symbol.
+function drawFogIcon(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y - 5);
+  ctx.bezierCurveTo(x + 10, y - 5, x + 10, y + 5, x + 2, y + 5);
+  ctx.closePath();
+  ctx.fill();
+  for (const dy of [-4, 0, 4]) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + dy);
+    ctx.lineTo(x - 7, y + dy);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(x - 9, y - 6);
+  ctx.quadraticCurveTo(x - 6, y - 3, x - 9, y);
+  ctx.quadraticCurveTo(x - 12, y + 3, x - 9, y + 6);
+  ctx.stroke();
+}
+
+// The two turn-signal arrows, either side of the middle of the cluster: they blink together when the
+// hazards are on. They sit low enough to show under the hood over the cluster.
+function drawTurnArrows(ctx: CanvasRenderingContext2D, lit: boolean) {
+  ctx.fillStyle = lit ? "#3cff5a" : "#0e3416";
+  for (const [x, dir] of [[127, -1], [195, 1]] as const) {
+    const y = 53;
+    ctx.beginPath();
+    ctx.moveTo(x + dir * 5, y); // the point
+    ctx.lineTo(x - dir * 0.5, y - 6);
+    ctx.lineTo(x - dir * 0.5, y - 2.5);
+    ctx.lineTo(x - dir * 5, y - 2.5);
+    ctx.lineTo(x - dir * 5, y + 2.5);
+    ctx.lineTo(x - dir * 0.5, y + 2.5);
+    ctx.lineTo(x - dir * 0.5, y + 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// A windscreen with three wavy arrows rising on it: the demister symbol.
+function drawDemistIcon(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - 10, y + 7);
+  ctx.quadraticCurveTo(x, y - 9, x + 10, y + 7);
+  ctx.closePath();
+  ctx.stroke();
+  for (const dx of [-4, 0, 4]) {
+    ctx.beginPath();
+    ctx.moveTo(x + dx, y + 5);
+    ctx.quadraticCurveTo(x + dx - 2, y + 2, x + dx, y);
+    ctx.quadraticCurveTo(x + dx + 2, y - 2, x + dx, y - 4);
+    ctx.stroke();
+  }
+}
+
 // A small half-dial with a red needle, for fuel and temperature.
 function smallDial(ctx: CanvasRenderingContext2D, cx: number, cy: number, low: string, high: string, level: number, r = 30) {
   const from = Math.PI * 1.15;
@@ -214,7 +294,13 @@ function smallDial(ctx: CanvasRenderingContext2D, cx: number, cy: number, low: s
 
 // The standard headlight symbol: a lamp with rays on the left.
 // Low beam rays point down, high beam rays are straight.
-function drawBeamIcon(ctx: CanvasRenderingContext2D, x: number, y: number, high: boolean, color: string) {
+function drawBeamIcon(ctx: CanvasRenderingContext2D, px: number, py: number, high: boolean, color: string, scale = 0.72) {
+  // Drawn at the origin and scaled down, so the size is one number
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.scale(scale, scale);
+  const x = 0;
+  const y = 0;
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.lineWidth = 2;
@@ -232,4 +318,5 @@ function drawBeamIcon(ctx: CanvasRenderingContext2D, x: number, y: number, high:
     ctx.lineTo(x - 11, y + dy + (high ? 0 : 3.5));
     ctx.stroke();
   }
+  ctx.restore();
 }

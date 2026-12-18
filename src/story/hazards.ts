@@ -1,0 +1,24 @@
+// The words for the new dangers: what the crash screen says, and the controls. Change them freely.
+// The crash lines say what happened. The tips say what to do instead.
+export const HAZARDS = {
+  crash: {
+    oncoming: "A car was coming the other way.",
+    slowTruckSide: "You pulled out into the truck.",
+    slowTruckRear: "You came up on the truck faster than you could stop.",
+    follower: "You were stopped on the road with no hazard lights.",
+  },
+  // Shown when you get past the slow truck, or it turns off the road, on a retry.
+  // What the crash screen says. Lines are split with \n. {kmh}, {beam} and {stop} are filled in.
+  brakeTruck: "The truck ahead braked.\nYou were doing {kmh} km/h on {beam} beam.\nAt that speed you need about {stop} m to stop.",
+  // What to do instead, shown under what went wrong. Short and plain.
+  tips: {
+    brakeTruckHighBeam: "High beam bounces off the fog and you see less, not more. Use low beam, and turn on fog lamps (F).",
+    brakeTruckSpeed: "Slow down until you can stop inside the distance you can see. Fog lamps (F) help on low beam.",
+    slowTruckRear: "Ease off as soon as you see a faint glow ahead. Slow vehicles are closer than they look.",
+    slowTruckSide: "Don't pull out when you can't see the road ahead. Stay behind it. It will turn off.",
+    oncoming: "Don't overtake in fog. You won't see a car coming until it is almost on you.",
+    follower: "If you have to stop on the road, put the hazard lights on (H) so others can see you.",
+  },
+  tipLabel: "next time",
+  endLine: "The road ahead is clear.",
+};
