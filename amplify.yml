@@ -1,0 +1,22 @@
+# Prepared only. Nothing is connected to Amplify yet, and only Ananya does that (see docs/aws-setup.md).
+# Builds the Vite game from the repo root and publishes dist/.
+# Set VITE_API_URL in the Amplify console (App settings > Environment variables) once the API exists.
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 22
+        - nvm use 22
+        - node --version
+        - npm ci
+    build:
+      commands:
+        - npm run build
+  artifacts:
+    baseDirectory: dist
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - node_modules/**/*
