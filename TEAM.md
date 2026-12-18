@@ -6,24 +6,21 @@ When the team decides or changes the split, update this file and push it. Everyo
 
 ## Right now
 
-**Aryan's part is set. The rest hasn't been assigned yet**, because we haven't picked the story.
+**The direction is a pre-trip decision tool for winter fog driving, with the 3D sim as its explanation layer.** The player picks a route and a departure time, we turn the visibility forecast into a stopping-distance check per stretch of road, and the sim replays it. The full idea, the three seams between our parts and the cut order are in `DUTIES.md`.
 
-| Person | Scenes | Mechanics | Folders they can edit |
+| Person | Part | What they build | Folders they can edit |
 |---|---|---|---|
-| Aryan | The fog driving scene (first and second drive) | Driving, steering, lights, hazards, mist, traffic, crash, rewind and retry, the car interior, menus, sound effects | `src/drive/`, `src/scenes/`, `src/ui/`, `src/audio/`, `src/story/` (rewind, hazards, drives, toasts, menu) |
-| Ishaan | Not decided yet | Not decided yet | Not decided yet |
-| Ananya | Not decided yet | Not decided yet | Not decided yet |
+| Aryan | The sim | Driving, fog, hazards, rewind and retry (already built), reaction test, ghost replay, run summary at the end of a drive, sound design | `src/drive/`, `src/scenes/`, `src/ui/`, `src/audio/`, `src/story/`, `public/`, and `src/main.ts` (he is its only editor) |
+| Ishaan | Planning and AI | Shared types, stopping-distance maths, baked corridors, the planner, planner UI and trip card, the AI coach | `shared/`, `src/plan/`, `data/corridors/`, `coach/` |
+| Ananya | Backend and deployment | AWS, the five API endpoints, DynamoDB, forecast fetch, the API client, the stats display | `backend/`, `src/api/`, `src/stats/`, `amplify.yml`, `docs/` (architecture, not `docs/look/`) |
 
-Until work is assigned:
-- It's fine to run the game, work on story ideas and look for sounds or models.
-- Don't build a scene or a mechanic unless your person says the team has agreed it's theirs, or two people will build the same thing.
-- The car, road, fog, traffic and crash in `src/drive/` are Aryan's. Leave them alone unless they get assigned to your person.
+Shared files (`package.json`, `tsconfig.json`, `index.html`, `CLAUDE.md`): touch only if you must, and tell the others first.
 
-When we do split it: whoever takes a scene takes both versions of it, first drive and second drive.
+The car, road, fog, traffic and crash in `src/drive/` are Aryan's. If you need a change there, send him a short message.
 
 ## Story
 
-**Not picked yet.** This is one draft, for context. It might change completely, so don't build from it until the team picks it.
+**Shelved.** The story below was the earlier direction, before we chose the pre-trip tool. It's kept for context only. Don't build from it unless the team brings it back.
 
 The player is Kabir, 21, driving from Delhi to Karnal at night to surprise his mom on her 50th.
 
