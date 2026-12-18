@@ -3,8 +3,26 @@
 
 export const CONFIG = {
   render: {
-    // Below 1 renders at a lower resolution and scales up, for the chunky PS1 look.
-    pixelRatio: 0.5,
+    // Below 1 renders at a lower resolution and scales up. Lower = chunkier and faster,
+    // higher = sharper but heavier, because the fog is worked out for every pixel.
+    // This is the best the game will ever look: the automatic adjustment below only goes down from it.
+    pixelRatio: 0.75,
+    // Lowers the resolution when the game can't keep up, and raises it again when it can.
+    auto: {
+      enabled: true,
+      min: 0.4, // never go below this
+      step: 0.05, // how much to change at a time
+      slowFps: 40, // below this frame rate, lower the resolution
+      fastFps: 56, // above this for a while, raise it again
+      checkSeconds: 1.5, // how long to watch the frame rate before deciding
+      checksBeforeRaise: 3, // how many fast checks in a row before raising
+      // A level that was too slow gets another try after this long running smoothly without it,
+      // in case it was only a one-off hitch. If it's still too slow, it drops back again.
+      retrySeconds: 45,
+      warmupSeconds: 2, // ignore the start, while the game loads and shaders compile
+    },
+    // Scale the picture up smoothly (true) or as hard blocky pixels (false).
+    smooth: true,
     fov: 70,
   },
 
@@ -27,6 +45,31 @@ export const CONFIG = {
     lightReach: 1.4,
     wisps: 0.6, // 0 = smooth fog, 1 = very patchy
     switchSpeed: 6, // how fast the fog changes when you press L
+    // How fast the fog thickens or thins when you drive into a new stretch of the plan.
+    // Low = a slow drift over a few seconds.
+    planChangeSpeed: 0.4,
+  },
+
+  // Film grain over the whole screen, so it feels like a low-quality recording.
+  filter: {
+    grain: 0.035, // strength, 0 to 1. 0 turns it off
+    grainFps: 24, // how often the grain changes, like film
+    // Soft glow around bright things: the speedometer, tail lights, headlights in the fog.
+    bloom: {
+      threshold: 0.55, // how bright something has to be to glow. Lower = more things glow
+      strength: 0.9, // how strong the glow is
+      passes: 2, // more = wider, softer glow
+    },
+  },
+
+  // How the trip plan maps onto the endless road.
+  plan: {
+    // Metres of sim road per km of real trip. 50 = an 8 km stretch lasts 400 m,
+    // about 25 seconds at 60 km/h.
+    metresPerKm: 50,
+    // The plan's visibility is the low-beam visibility in the sim, capped here.
+    // Above this, trucks would be visible the moment they appear (they spawn 80 m ahead).
+    maxVisibility: 70,
   },
 
   car: {
@@ -57,26 +100,99 @@ export const CONFIG = {
   },
 
   interior: {
+    // Real-world surface colours. They look dark in the game because the cabin is dimly lit,
+    // not because the colours are dark. Like a real car: grey plastic, beige roof lining.
     colors: {
-      dashboard: 0x1c1c1e,
-      trim: 0x2a2a2d,
-      headliner: 0x302d29, // roof lining and pillars, a dusty beige-grey
-      door: 0x1f1f22,
-      seat: 0x262320,
-      steeringWheel: 0x121213,
-      bodyPaint: 0x1c1e22, // bonnet and side mirrors
+      dashboard: 0x3a3a3d,
+      clusterHood: 0x4a4a4f,
+      mirrorGlass: 0x2a3038, // side mirror glass: dark, with a faint cool sheen
+      phoneHolder: 0x5c5d63, // the phone holder: mid grey, so its clamps show against the black phone
+      console: 0x44454b, // the centre stack and console, a cooler, lighter grey than the dash so it reads as its own part
+      accent: 0x8e9098, // thin satin-silver trim lines: round the console, along the hood's lip, round the switch panel
+      bezel: 0x101012, // near-black gloss surround behind the radio, the climate controls and the gauges
+      armrestPad: 0x26252a, // the soft padded insert on top of the door armrests, darker than the door
+ // the hood over the gauges, a shade lighter so it stands off the dash behind it
+      trim: 0x48484c,
+      headliner: 0x8a8274, // roof lining and pillars, a dusty beige
+      door: 0x404044,
+      seat: 0x4a443d,
+      steeringWheel: 0x252527, // gear boot
+      wheel: 0x2e2e31, // steering wheel: a soft mid grey, a little lighter than the dash
+      pillarBlack: 0x151517, // windshield pillars and frame
+      pillarTrim: 0x2c2c32, // the plastic cover clipped onto the A-pillar, lighter than the pillar so the step between them reads
+      seal: 0x0b0b0c, // rubber seals round the glass and doors
+      bodyPaint: 0x58606a, // bonnet and side mirrors, seen outside: a dusty blue-grey, light enough to read against the night
+      seatInsert: 0x575047, // centre panels of the seats, a shade lighter than the bolsters
+      carpet: 0x2e2c2a,
+      floorMat: 0x252525,
+    },
+    // How many times the small surface textures repeat per metre. Higher = finer, smaller detail.
+    texturesPerMetre: 5,
+    // How many steps each rounded edge is made of. Higher = smoother curves, more polygons.
+    vinylTiles: 22, // how many times the pebbled vinyl pattern repeats per metre on the dash: higher is finer
+    beltLine: 0.955, // height of the bottom of the side windows: the back of the bonnet sits level with it
+    bodyHalfWidth: 0.96, // half the car's outside width, at the doors and the front wings
+    dashLift: 0.07, // how much higher the whole dashboard sits than it first did (dash, gauges, radio, windshield base)
+    stackReach: 0.11, // how far the radio stack sticks out from the dash face into the cabin
+    roundness: 3,
+    // The small things in the cabin. Muted, so nothing competes with the tail lights outside.
+    details: {
+      ventFrame: 0x48484c,
+      ventInside: 0x0b0b0c,
+      knob: 0x2a2a2d,
+      chrome: 0x7a7c80, // door handles, knob rings. Dull, it's a used car
+      headUnit: 0x1e1e20,
+      radioText: 0xffb070, // same amber as the speedometer
+      radioBrightness: 0.55,
+      mirrorGlass: 0x1b2129,
+      // Metals are kept dark: the speedometer's amber glow already makes them catch the light.
+      coinSilver: 0x5f605c,
+      coinBrass: 0x55482a,
+      gearKnob: 0x2e2c2a,
+      bead: 0x3a2618, // rudraksha beads hanging from the mirror
+      phone: 0x0c0c0d,
+      phoneScreen: 0x080a0d,
+      bottle: 0x8fa6b0, // plastic water bottle
+      bottleCap: 0x2c4a6e,
+      tissueBox: 0x3b4a4c,
+      tissue: 0xb9b8b2,
+      paper: 0x9c9a90, // toll receipt in the sun visor
+      freshener: 0x3c5c58,
+      seatbelt: 0x1d1d1f,
+      domeLens: 0x5a5a56, // roof light, switched off
+      sticker: 0x5f6e5a,
+    },
+    // The beads hanging from the mirror swing when you speed up or brake.
+    beads: {
+      stiffness: 28, // how fast they swing back. Higher = stiffer string
+      damping: 1.6, // how quickly the swinging dies down
+      sway: 0.03, // radians of gentle side-to-side sway from the road, at speed
     },
     // Faint glow from the instrument cluster onto the dashboard and wheel.
-    clusterGlow: { color: 0xffb070, intensity: 0.6, distance: 1.2 },
-    // How much the inside of the car glows on its own, so it isn't pitch black. 0 to 1.
-    selfLight: 0.4,
+    clusterGlow: { color: 0x4fffcf, intensity: 0.12, distance: 0.8 },
+    // How much the inside of the car glows on its own, so it's never pitch black. 0 to 1.
+    // Keep it low: the cabin lights below should do the lighting, or everything looks flat.
+    selfLight: 0.07,
+    // Light inside the car. It only lights the cabin, not the road.
+    lighting: {
+      // Cold violet-blue moonlight through the fog, coming in through the windshield.
+      // It comes from high up, so it lays across the top of the dashboard.
+      fogLight: { color: 0x8a8ad2, intensity: 8, from: [0.2, 3.2, -2] },
+      // Fainter, bluer light through the side windows.
+      sideLight: { color: 0x4b5ea8, intensity: 2.4, from: [-3, 1.6, 0.5] },
+      // Shadow gathering low in the car: footwells, under seats.
+      // strength 0 = none, 1 = black at the floor. Fully lit from clearY (metres) up.
+      floorShadow: { strength: 0.75, floorY: 0.38, clearY: 1.05 },
+    },
   },
 
   dashboard: {
     maxKmh: 140,
-    // Canvas resolution of the cluster. Low on purpose, for the PS1 look.
-    textureWidth: 256,
-    textureHeight: 96,
+    width: 0.39, // metres. The height follows from the canvas shape
+    revSettle: 0.35, // seconds for the rev needle to settle after a gear change: higher is slower
+    // Canvas resolution of the cluster.
+    textureWidth: 320,
+    textureHeight: 112,
   },
 
   headlights: {
@@ -131,7 +247,8 @@ export const CONFIG = {
     sensitivity: 0.0022,
     maxYaw: 2.5, // radians, about 140 degrees each way: enough to look over your shoulder
     maxPitch: 0.6,
-    // Starting view tilt. Slightly down, so both the road and the speedometer are in view.
-    startPitch: -0.1,
+    // Starting view tilt. Looking down enough that the dashboard, gauges and wheel fill the lower
+    // half, with the road above them.
+    startPitch: -0.28,
   },
 } as const;

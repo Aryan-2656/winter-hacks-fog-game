@@ -14,6 +14,9 @@ export class FogRenderer {
   visibility: number = CONFIG.fog.low.visibility;
 
   private blend = 0; // 0 = low beam, 1 = high beam
+  // Low-beam visibility right now, and where it's drifting to. High beam scales from it.
+  private lowVisibility: number = CONFIG.fog.low.visibility;
+  private targetLowVisibility: number = CONFIG.fog.low.visibility;
   private lowColor = new THREE.Color(CONFIG.fog.low.color);
   private highColor = new THREE.Color(CONFIG.fog.high.color);
   private target: THREE.WebGLRenderTarget;
@@ -135,13 +138,22 @@ export class FogRenderer {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   }
 
+  // How far you can see on low beam, in metres. The fog drifts there over a few seconds.
+  // High beam is always worse, by the same ratio as in CONFIG.fog.
+  setLowBeamVisibility(metres: number) {
+    this.targetLowVisibility = metres;
+  }
+
   update(dt: number, highBeam: boolean) {
-    const { low, high, switchSpeed } = CONFIG.fog;
+    const { low, high, switchSpeed, planChangeSpeed } = CONFIG.fog;
     this.blend += ((highBeam ? 1 : 0) - this.blend) * Math.min(1, switchSpeed * dt);
+    this.lowVisibility +=
+      (this.targetLowVisibility - this.lowVisibility) * Math.min(1, planChangeSpeed * dt);
     const mix = (a: number, b: number) => a + (b - a) * this.blend;
 
     const u = this.quad.material.uniforms;
-    this.visibility = mix(low.visibility, high.visibility);
+    const highVisibility = this.lowVisibility * (high.visibility / low.visibility);
+    this.visibility = mix(this.lowVisibility, highVisibility);
     u.visibility.value = this.visibility;
     u.glow.value = mix(low.glow, high.glow);
     u.beamTop.value = mix(low.beamTop, high.beamTop);
@@ -149,7 +161,13 @@ export class FogRenderer {
     u.time.value += dt;
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, car: THREE.Object3D) {
+  // Draws the finished frame into `output`, or straight to the screen if it's null.
+  render(
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    car: THREE.Object3D,
+    output: THREE.WebGLRenderTarget | null = null,
+  ) {
     const r = this.renderer;
     r.getDrawingBufferSize(this.size);
     if (this.target.width !== this.size.x || this.target.height !== this.size.y) {
@@ -166,7 +184,7 @@ export class FogRenderer {
     r.setRenderTarget(this.target);
     r.render(scene, camera);
 
-    r.setRenderTarget(null);
+    r.setRenderTarget(output);
     r.render(this.quad, this.quadCamera);
 
     r.autoClear = false;

@@ -121,6 +121,13 @@ export class Encounter {
     }
   }
 
+  // Take the truck out of the world and clear any message, for when the scene ends.
+  dispose() {
+    this.screen.clear();
+    this.screen.say("");
+    this.truck.group.removeFromParent();
+  }
+
   private reset() {
     this.screen.clear();
     this.screen.say("");

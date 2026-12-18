@@ -1,0 +1,34 @@
+import { CONFIG } from "../../drive/config";
+import { Encounter } from "../../drive/encounter";
+import { MOCK_PLAN } from "../../drive/mockPlan";
+import { segmentAt } from "../../drive/plan";
+import type { GameScene, SceneContext } from "../types";
+
+// The fog drive: the plan sets how thick the fog is on each stretch,
+// and a truck brakes in front of you every so often.
+// It never ends on its own yet. Later scenes will decide when it's over.
+export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
+  const encounter = new Encounter(scene, car);
+  const startZ = car.group.position.z;
+  const plan = MOCK_PLAN; // swap for the real plan once the planner exists
+  let segment = segmentAt(plan, 0);
+
+  return {
+    done: false,
+
+    update(dt) {
+      encounter.update(dt);
+      const driven = startZ - car.group.position.z; // forward is -z
+      segment = segmentAt(plan, driven);
+      fog.setLowBeamVisibility(Math.min(segment.visibilityM, CONFIG.plan.maxVisibility));
+    },
+
+    dispose() {
+      encounter.dispose();
+    },
+
+    status() {
+      return `km ${segment.km} · plan ${segment.visibilityM} m, safe ${segment.safeSpeedKmh} km/h`;
+    },
+  };
+}

@@ -4,16 +4,22 @@ import { Road } from "./drive/road";
 import { Car } from "./drive/car";
 import { Input } from "./drive/input";
 import { FogRenderer } from "./drive/fog";
-import { Encounter } from "./drive/encounter";
+import { ScreenFilter } from "./drive/filter";
+import { AutoResolution } from "./drive/autoResolution";
 import { Menu } from "./ui/menu";
+import { SceneRunner } from "./scenes/runner";
 
 const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(CONFIG.render.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
+// Scale the picture up smoothly instead of as hard pixels (index.html asks for hard pixels).
+renderer.domElement.style.imageRendering = CONFIG.render.smooth ? "auto" : "pixelated";
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 const fog = new FogRenderer(renderer);
+const filter = new ScreenFilter(renderer);
+const autoResolution = new AutoResolution(renderer);
 
 const ambient = new THREE.HemisphereLight(0x8090a0, 0x202020, CONFIG.ambientLight);
 ambient.layers.enableAll();
@@ -33,7 +39,7 @@ const car = new Car(camera);
 scene.add(car.group);
 
 const input = new Input(renderer.domElement, () => car.toggleBeam());
-const encounter = new Encounter(scene, car);
+const scenes = new SceneRunner({ scene, car, fog });
 
 const menu = new Menu(renderer.domElement);
 
@@ -46,21 +52,26 @@ window.addEventListener("resize", () => {
 });
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { __car: car, __input: input, __encounter: encounter, __menu: menu });
+  Object.assign(window, { __car: car, __input: input, __scenes: scenes, __filter: filter, __auto: autoResolution, __menu: menu });
 }
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
-  const frame = Math.min(clock.getDelta(), 0.1);
+  const realFrame = clock.getDelta();
+  const frame = Math.min(realFrame, 0.1);
+  autoResolution.update(realFrame);
   // Nothing moves while the menu is up.
   const dt = menu.playing ? frame : 0;
 
   car.update(dt, input);
-  encounter.update(dt);
+  scenes.update(dt);
   road.update(car.group.position.z);
   fog.update(frame, car.highBeam);
 
-  hudEl.textContent = `${Math.round(car.speedKmh)} km/h · ${car.highBeam ? "HIGH" : "low"} beam · visibility ~${Math.round(fog.visibility)} m`;
+  hudEl.textContent = `${Math.round(car.speedKmh)} km/h · ${car.highBeam ? "HIGH" : "low"} beam · visibility ~${Math.round(fog.visibility)} m · ${scenes.id}: ${scenes.status()}`;
 
-  fog.render(scene, camera, car.group);
+  filter.update(frame);
+  filter.resize();
+  fog.render(scene, camera, car.group, filter.target);
+  filter.render();
 });
