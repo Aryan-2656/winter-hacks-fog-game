@@ -1,4 +1,5 @@
 import { CONFIG } from "./config";
+import { REWIND } from "../story/rewind";
 
 // What the player sees and hears when a drive ends. Kept simple on purpose:
 // the proper rewind effect and sound design can replace this later.
@@ -14,7 +15,6 @@ export class CrashScreen {
 
     this.black.style.cssText = `${overlay} ${text} inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;`;
     this.title.style.cssText = "font-size: 22px; opacity: 0; transition: opacity 0.8s;";
-    this.title.textContent = "Let's try that again.";
     this.detail.style.cssText = "font-size: 14px; color: #7d8286; opacity: 0; transition: opacity 0.8s;";
     this.black.append(this.title, this.detail);
 
@@ -28,6 +28,7 @@ export class CrashScreen {
 
   crash(detail: string) {
     this.say("");
+    this.title.textContent = "";
     this.detail.textContent = detail;
     this.black.style.transition = "none"; // to black instantly
     this.black.style.opacity = "1";
@@ -36,9 +37,34 @@ export class CrashScreen {
 
   // Call every frame while crashed, with the seconds since the crash.
   tick(seconds: number) {
-    const { textAfter } = CONFIG.crash;
-    this.title.style.opacity = seconds >= textAfter ? "1" : "0";
-    this.detail.style.opacity = seconds >= textAfter + 1 ? "1" : "0";
+    this.detail.style.opacity = seconds >= REWIND.detailAfter ? "1" : "0";
+  }
+
+  // Black with a line of text, fading in. Used between the rewind and the new drive.
+  caption(line: string) {
+    this.detail.style.opacity = "0";
+    this.title.textContent = line;
+    this.title.style.transition = `opacity ${REWIND.captionFadeIn}s`;
+    this.black.style.transition = "none";
+    this.black.style.opacity = "1";
+    this.title.style.opacity = "1";
+  }
+
+  // The black lifting, over `seconds`, so the new drive fades in.
+  lift(seconds: number) {
+    this.black.style.transition = `opacity ${seconds}s`;
+    this.black.style.opacity = "0";
+    this.title.style.transition = `opacity ${Math.min(seconds, 0.6)}s`;
+    this.title.style.opacity = "0";
+    this.detail.style.opacity = "0";
+  }
+
+  // Take the black away for the rewind, quickly, so the picture is there for it.
+  reveal() {
+    this.black.style.transition = "opacity 0.35s";
+    this.black.style.opacity = "0";
+    this.title.style.opacity = "0";
+    this.detail.style.opacity = "0";
   }
 
   clear() {

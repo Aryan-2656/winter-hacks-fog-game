@@ -33,14 +33,25 @@ export const CONFIG = {
       color: 0x22262b, // what things fade into
       glow: 1.2, // how much the headlights light up the fog
       beamTop: -0.02, // how high the beam reaches. Below 0 = stays under your line of sight
+      beamAim: -0.06, // which way the beam points up or down: metres of height per metre ahead
+      beamRise: 0.14, // how fast the lit fog thickens up and down with distance
+      beamWidth: 0.3, // how fast each lamp's lit fog widens with distance: sideways metres per metre ahead
     },
     high: {
       visibility: 20,
       color: 0x5d6267,
-      glow: 2.6,
+      glow: 3.0,
       beamTop: 0.22, // reaches into your line of sight, hence the white wall
+      beamAim: -0.01, // nearly level, aimed at the road far ahead
+      beamRise: 0.22,
+      beamWidth: 0.45, // one broad soft haze ahead, shared by both lamps
     },
     beamColor: 0xfff2d8,
+    lampRadius: 1.2, // how wide the broad haze is at the lamps, in metres
+    // A narrower lobe of light over each lamp, mixed into the broad haze. It's what lets you just tell
+    // there are two headlamps. share: 0 = one blob, 1 = two clear beams.
+    lobe: { radius: 0.5, width: 0.05, share: 0.7 },
+    lampSpread: 0.8, // metres from the middle of the car to each headlamp
     // Lights (like tail lights) can be seen this many times further than objects.
     lightReach: 1.4,
     wisps: 0.6, // 0 = smooth fog, 1 = very patchy
@@ -238,8 +249,6 @@ export const CONFIG = {
 
   crash: {
     volume: 0.5, // of the bang, 0 to 1
-    textAfter: 1.2, // seconds of pure black before "Let's try that again."
-    resetAfter: 5, // seconds until you're driving again
     messageTime: 3.5, // how long "You stopped" stays up
   },
 

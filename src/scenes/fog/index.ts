@@ -28,7 +28,7 @@ export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
     },
 
     status() {
-      return `km ${segment.km} · plan ${segment.visibilityM} m, safe ${segment.safeSpeedKmh} km/h`;
+      return `drive ${encounter.attempt} · km ${segment.km} · plan ${segment.visibilityM} m, safe ${segment.safeSpeedKmh} km/h`;
     },
   };
 }

@@ -85,11 +85,14 @@ export class Road {
 
   update(carZ: number) {
     const { segmentLength, segmentCount } = CONFIG.road;
+    const total = segmentCount * segmentLength;
+    const edge = carZ + segmentLength; // the nearest end of the road: one segment behind the car
     for (const seg of this.segments) {
-      // Once a segment is well behind the car, move it to the far end.
-      if (seg.position.z - segmentLength > carZ) {
-        seg.position.z -= segmentCount * segmentLength;
-      }
+      // Keep every segment within one road-length ahead of that edge. This works both ways, so the
+      // road is still there when the car is put back at the start (the rewind does that).
+      const behind = edge - seg.position.z;
+      const wrapped = ((behind % total) + total) % total;
+      seg.position.z = edge - wrapped;
     }
     this.ground.position.z = carZ;
   }

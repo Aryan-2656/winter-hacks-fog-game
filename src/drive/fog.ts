@@ -41,6 +41,16 @@ export class FogRenderer {
         projectionInverse: { value: new THREE.Matrix4() },
         viewToCar: { value: new THREE.Matrix4() },
         fogColor: { value: this.lowColor.clone() },
+        fogColorHigh: { value: this.highColor.clone() },
+        highAmount: { value: 0 },
+        beamWidth: { value: CONFIG.fog.low.beamWidth },
+        lampSpread: { value: CONFIG.fog.lampSpread },
+        lampRadius: { value: CONFIG.fog.lampRadius },
+        lobeRadius: { value: CONFIG.fog.lobe.radius },
+        lobeWidth: { value: CONFIG.fog.lobe.width },
+        lobeShare: { value: CONFIG.fog.lobe.share },
+        beamAim: { value: CONFIG.fog.low.beamAim },
+        beamRise: { value: CONFIG.fog.low.beamRise },
         beamColor: { value: new THREE.Color(CONFIG.fog.beamColor) },
         visibility: { value: CONFIG.fog.low.visibility },
         lightReach: { value: CONFIG.fog.lightReach },
@@ -63,6 +73,16 @@ export class FogRenderer {
         uniform mat4 projectionInverse;
         uniform mat4 viewToCar;
         uniform vec3 fogColor;
+        uniform vec3 fogColorHigh;
+        uniform float highAmount;
+        uniform float beamWidth;
+        uniform float lampSpread;
+        uniform float lampRadius;
+        uniform float lobeRadius;
+        uniform float lobeWidth;
+        uniform float lobeShare;
+        uniform float beamAim;
+        uniform float beamRise;
         uniform vec3 beamColor;
         uniform float visibility;
         uniform float lightReach;
@@ -108,8 +128,27 @@ export class FogRenderer {
           float dist = length(ray);
           vec3 dir = ray / dist;
 
+          // The high beam only turns the fog pale where the beam is pointing. Everywhere else the fog
+          // stays as dark as on low beam, so the glare is a bright patch ahead of you, not a bright world.
+          // Two lobes, one per lamp, judged at a point 14 m along the line of sight: close to the car the
+          // two lamps give two separate pools, and further out they run together.
+          vec3 probe = eye + dir * min(dist, 14.0);
+          float probeAhead = -(probe.z + 2.0);
+          float cone = 0.0;
+          if (probeAhead > 0.0) {
+            float pv = (probe.y - 0.7 - beamAim * probeAhead) / (lampRadius + beamRise * probeAhead);
+            float vertical = exp(-1.6 * pv * pv);
+            for (int l = 0; l < 2; l++) {
+              float lampX = (l == 0 ? -1.0 : 1.0) * lampSpread;
+              float ph = (probe.x - lampX) / (lampRadius + beamWidth * probeAhead);
+              float pl = (probe.x - lampX) / (lobeRadius + lobeWidth * probeAhead);
+              cone = max(cone, mix(exp(-1.6 * ph * ph), exp(-1.6 * pl * pl), lobeShare) * vertical);
+            }
+          }
+          vec3 fogHere = mix(fogColor, fogColorHigh, highAmount * cone);
+
           // 1. Fade things into the fog. Anything brighter than white counts as a light.
-          vec3 col = mix(fogColor, min(scene, 1.0), through(dist, visibility));
+          vec3 col = mix(fogHere, min(scene, 1.0), through(dist, visibility));
           col += max(scene - 1.0, 0.0) * through(dist, visibility * lightReach);
 
           // 2. Walk along the line of sight and add up how much lit-up fog it crosses.
@@ -120,11 +159,24 @@ export class FogRenderer {
           for (int i = 0; i < STEPS; i++) {
             float s = (float(i) + jitter) * stepLen;
             vec3 p = eye + dir * s;
-            vec3 fromLamp = p - vec3(0.0, 0.7, -2.0);
-            float ahead = -fromLamp.z;
+            // Two headlamps, one each side of the nose, each with its own narrow beam. Near the car you
+            // see two separate pools of light; further out they overlap into one.
+            float ahead = -(p.z + 2.0);
             if (ahead <= 0.0) continue;
-            float beam = smoothstep(0.75, 0.2, abs(fromLamp.x) / ahead)
-                       * smoothstep(beamTop, beamTop - 0.12, fromLamp.y / ahead);
+            float vr = (p.y - 0.7 - beamAim * ahead) / (lampRadius + beamRise * ahead);
+            float vert = exp(-1.6 * vr * vr);
+            // A broad haze shared by both lamps, plus a narrower lobe over each lamp. The lobes only add a
+            // faint dip between the lamps: enough to tell there are two, not enough to see two beams.
+            float broad = 0.0;
+            float lobes = 0.0;
+            for (int l = 0; l < 2; l++) {
+              float lampX = (l == 0 ? -1.0 : 1.0) * lampSpread;
+              float hr = (p.x - lampX) / (lampRadius + beamWidth * ahead);
+              float lr = (p.x - lampX) / (lobeRadius + lobeWidth * ahead);
+              broad += exp(-1.6 * hr * hr);
+              lobes += exp(-1.6 * lr * lr);
+            }
+            float beam = vert * mix(broad, lobes * 1.4, lobeShare) * 0.6;
             float patchy = mix(1.0, 2.0 * noise(vec3(p.x, p.y, p.z + carZ) * 0.3 + vec3(time * 0.15, 0.0, 0.0)), wisps);
             lit += beam * patchy * exp(-ahead / 14.0) * exp(-s / visibility) * stepLen;
           }
@@ -157,7 +209,10 @@ export class FogRenderer {
     u.visibility.value = this.visibility;
     u.glow.value = mix(low.glow, high.glow);
     u.beamTop.value = mix(low.beamTop, high.beamTop);
-    u.fogColor.value.copy(this.lowColor).lerp(this.highColor, this.blend);
+    u.beamAim.value = mix(low.beamAim, high.beamAim);
+    u.beamRise.value = mix(low.beamRise, high.beamRise);
+    u.beamWidth.value = mix(low.beamWidth, high.beamWidth);
+    u.highAmount.value = this.blend;
     u.time.value += dt;
   }
 
