@@ -6,18 +6,18 @@ When the team decides or changes the split, update this file and push it. Everyo
 
 ## Right now
 
-**Nothing has been assigned yet**, because we haven't picked the story.
+**Aryan's part is set. The rest hasn't been assigned yet**, because we haven't picked the story.
 
 | Person | Scenes | Mechanics | Folders they can edit |
 |---|---|---|---|
-| Aryan | Not decided yet | Not decided yet | Not decided yet |
+| Aryan | The fog driving scene (first and second drive) | Driving, steering, lights, hazards, mist, traffic, crash, rewind and retry, the car interior, menus, sound effects | `src/drive/`, `src/scenes/`, `src/ui/`, `src/audio/`, `src/story/` (rewind, hazards, drives, toasts, menu) |
 | Ishaan | Not decided yet | Not decided yet | Not decided yet |
 | Ananya | Not decided yet | Not decided yet | Not decided yet |
 
 Until work is assigned:
 - It's fine to run the game, work on story ideas and look for sounds or models.
 - Don't build a scene or a mechanic unless your person says the team has agreed it's theirs, or two people will build the same thing.
-- The car, road and fog in `src/drive/` are already built by Aryan. Leave them alone unless they get assigned to your person.
+- The car, road, fog, traffic and crash in `src/drive/` are Aryan's. Leave them alone unless they get assigned to your person.
 
 When we do split it: whoever takes a scene takes both versions of it, first drive and second drive.
 
