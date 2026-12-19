@@ -5,7 +5,7 @@ import { buildInterior, type Interior } from "./interior";
 import { Dashboard } from "./dashboard";
 import { INTERIOR_LAYER } from "./fog";
 import { Mist } from "./mist";
-import { click, thump } from "../audio/cabin";
+import { click, relay, thump } from "../audio/cabin";
 import { Bounce } from "./damage";
 import { Gearbox } from "./gearbox";
 import { EngineSound } from "../audio/engine";
@@ -193,7 +193,7 @@ export class Car {
       const lit = (this.blink * CONFIG.hazards.blinkHz) % 1 < 0.5;
       if (lit !== this.blinkLit) {
         this.blinkLit = lit;
-        click(0.07, lit ? 2200 : 1500);
+        relay(lit);
       }
     } else this.blinkLit = false;
     const h = CONFIG.hazards.colour;

@@ -5,6 +5,8 @@ import { Ending } from "../../drive/ending";
 import { MOCK_PLAN } from "../../drive/mockPlan";
 import { segmentAt } from "../../drive/plan";
 import type { GameScene, SceneContext } from "../types";
+import { Ambience } from "../../audio/ambience";
+import { PassingSounds } from "../../audio/passing";
 
 // The fog drive: the plan sets how thick the fog is on each stretch,
 // and a truck brakes in front of you every so often.
@@ -18,6 +20,9 @@ export function createFogScene({ scene, car, fog, road }: SceneContext): GameSce
   const startZ = car.group.position.z;
   const plan = MOCK_PLAN; // swap for the real plan once the planner exists
   let segment = segmentAt(plan, 0);
+  const ambience = new Ambience(); // the night outside
+  const passing = new PassingSounds(); // the traffic going by
+  if (import.meta.env.DEV) Object.assign(window, { __ambience: ambience, __passing: passing });
 
   return {
     // Over once you have got past the truck on a retry (see src/story/drives.ts)
@@ -46,6 +51,9 @@ export function createFogScene({ scene, car, fog, road }: SceneContext): GameSce
       encounter.visibilityM = visibility;
       encounter.update(dt);
       car.engineOn = encounter.driving && !ending.active; // not over crashes, rewinds, replays or the ending
+      const p = car.group.position;
+      passing.update(dt, { x: p.x, z: p.z }, car.speed, encounter.soundSources(), car.engineOn && dt > 0);
+      ambience.update(dt, dt > 0 && (encounter.driving || ending.active));
       const driven = startZ - car.group.position.z; // forward is -z
       segment = segmentAt(plan, driven);
       fog.setLowBeamVisibility(visibility);
@@ -56,6 +64,8 @@ export function createFogScene({ scene, car, fog, road }: SceneContext): GameSce
     },
 
     dispose() {
+      ambience.stop();
+      passing.stop();
       encounter.dispose();
       guide.dispose();
       ending.dispose();

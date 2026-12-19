@@ -537,6 +537,28 @@ export const CONFIG = {
     opacity: 0.5,
   },
 
+  // The night outside (src/audio/ambience.ts)
+  ambience: {
+    volume: 0.5,
+    wind: 0.16, // the low rush of wind round the car, gusting
+    hiss: 0.02, // the airy top of it
+    horn: 0.05, // a truck horn far off
+    hornEvery: [18, 40], // seconds between them
+    drone: 0.12, // a lorry on another road, swelling and fading
+    droneEvery: [22, 45],
+  },
+
+  // The traffic you hear going by (src/audio/passing.ts): tyre roar and engine drone, by kind
+  passing: {
+    volume: 0.5,
+    roarHz: 750, // the middle of the tyre roar
+    roarFalloff: 11, // metres: half as loud this far away
+    engineFalloff: 11,
+    car: { roar: 1.6, engine: 0.3, hz: 62 },
+    truck: { roar: 1.1, engine: 0.4, hz: 38 },
+    tractor: { roar: 0.15, engine: 0.35, hz: 24 }, // slow, and a loud old diesel
+  },
+
   crash: {
     volume: 0.5, // of the bang, 0 to 1
     messageTime: 3.5, // how long "You stopped" stays up

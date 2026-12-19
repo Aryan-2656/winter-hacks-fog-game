@@ -174,6 +174,17 @@ export class Encounter {
   }
 
   // Everything that moves besides your car, in a fixed order (the recorder relies on it).
+  // The vehicles you can hear (src/audio/passing.ts)
+  soundSources() {
+    return [
+      { group: this.truck.group, kind: "truck" as const },
+      { group: this.slow.group, kind: "truck" as const },
+      ...this.traffic.map((t) => ({ group: t.group, kind: "car" as const })),
+      { group: this.follower.group, kind: "car" as const },
+      { group: this.tractor.group, kind: "tractor" as const },
+    ];
+  }
+
   private vehicles() {
     return [this.truck.group, this.slow.group, ...this.traffic.map((t) => t.group), this.follower.group, this.pileup.group, this.tractor.group, this.dhaba.group];
   }
