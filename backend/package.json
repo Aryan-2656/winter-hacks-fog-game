@@ -1,0 +1,27 @@
+{
+  "name": "fog-game-backend",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Lambda handlers for the fog game API. Deployed by hand with SAM, never from CI.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "npm run typecheck && npm run test",
+    "validate": "sam validate --lint",
+    "build": "sam build"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/lib-dynamodb": "^3.1194.0",
+    "@types/aws-lambda": "^8.10.150",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}

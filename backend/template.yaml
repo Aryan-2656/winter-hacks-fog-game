@@ -1,0 +1,303 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Fog game API: six small Lambdas behind one HTTP API, three DynamoDB tables.
+  Everything is sized to stay inside the AWS always-free tier. Deploy to ap-south-1, by hand, by Ananya only.
+
+Parameters:
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: http://localhost:5173
+    Description: >
+      Web origins allowed to call the API (CORS). Comma separated, no trailing slash.
+      Add the Amplify address once there is one, for example http://localhost:5173,https://main.xxxx.amplifyapp.com
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 128
+    Timeout: 10
+    Environment:
+      Variables:
+        ALLOWED_ORIGINS: !Join [",", !Ref AllowedOrigins]
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # The API. Throttled to 10 requests a second, bursts of 20, for the whole API.
+  # ---------------------------------------------------------------------------
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
+      CorsConfiguration:
+        AllowOrigins: !Ref AllowedOrigins
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+        MaxAge: 600
+
+  # ---------------------------------------------------------------------------
+  # Tables. Provisioned, 5 read + 5 write units each: 15 + 15 in all, under the
+  # always-free 25 + 25. No indexes, no backups, no point-in-time recovery (those cost money).
+  # ---------------------------------------------------------------------------
+  ForecastTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions:
+        - AttributeName: corridor
+          AttributeType: S
+      KeySchema:
+        - AttributeName: corridor
+          KeyType: HASH
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      TimeToLiveSpecification:
+        AttributeName: expiresAtS
+        Enabled: true
+
+  RunsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions:
+        - AttributeName: runId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: runId
+          KeyType: HASH
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      TimeToLiveSpecification:
+        AttributeName: expiresAtS
+        Enabled: true
+
+  CountersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+
+  # ---------------------------------------------------------------------------
+  # Log groups: kept for 7 days, then deleted.
+  # ---------------------------------------------------------------------------
+  CorridorsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  PlanLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  RunLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  DebriefLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  StatsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  RefreshLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+
+  # ---------------------------------------------------------------------------
+  # Functions. Each one gets its own IAM role (SAM makes one per function) that can
+  # only touch the tables it needs, with only the actions it needs.
+  # ---------------------------------------------------------------------------
+
+  # GET /corridors: a fixed list. No tables.
+  CorridorsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Sourcemap: false
+        EntryPoints: [src/handlers/corridors.ts]
+        External: ["@aws-sdk/*"]
+    Properties:
+      CodeUri: .
+      Handler: corridors.handler
+      LoggingConfig:
+        LogGroup: !Ref CorridorsLogs
+      Events:
+        Get:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /corridors
+            Method: GET
+
+  # POST /plan: reads the forecast cache, and fills it if it's old.
+  PlanFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Sourcemap: false
+        EntryPoints: [src/handlers/plan.ts]
+        External: ["@aws-sdk/*"]
+    Properties:
+      CodeUri: .
+      Handler: plan.handler
+      LoggingConfig:
+        LogGroup: !Ref PlanLogs
+      Environment:
+        Variables:
+          FORECAST_TABLE: !Ref ForecastTable
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt ForecastTable.Arn
+      Events:
+        Post:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /plan
+            Method: POST
+
+  # POST /run: stores a run summary and adds to the counters.
+  RunFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Sourcemap: false
+        EntryPoints: [src/handlers/run.ts]
+        External: ["@aws-sdk/*"]
+    Properties:
+      CodeUri: .
+      Handler: run.handler
+      LoggingConfig:
+        LogGroup: !Ref RunLogs
+      Environment:
+        Variables:
+          RUNS_TABLE: !Ref RunsTable
+          COUNTERS_TABLE: !Ref CountersTable
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt RunsTable.Arn
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt CountersTable.Arn
+      Events:
+        Post:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /run
+            Method: POST
+
+  # POST /debrief: template text from the run in the request. No tables, no AI.
+  DebriefFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Sourcemap: false
+        EntryPoints: [src/handlers/debrief.ts]
+        External: ["@aws-sdk/*"]
+    Properties:
+      CodeUri: .
+      Handler: debrief.handler
+      LoggingConfig:
+        LogGroup: !Ref DebriefLogs
+      Events:
+        Post:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /debrief
+            Method: POST
+
+  # GET /stats: reads the counters.
+  StatsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Sourcemap: false
+        EntryPoints: [src/handlers/stats.ts]
+        External: ["@aws-sdk/*"]
+    Properties:
+      CodeUri: .
+      Handler: stats.handler
+      LoggingConfig:
+        LogGroup: !Ref StatsLogs
+      Environment:
+        Variables:
+          COUNTERS_TABLE: !Ref CountersTable
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt CountersTable.Arn
+      Events:
+        Get:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /stats
+            Method: GET
+
+  # Every 3 hours: fetch the forecast from Open-Meteo and cache it. Not behind the API.
+  RefreshFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Sourcemap: false
+        EntryPoints: [src/handlers/refresh.ts]
+        External: ["@aws-sdk/*"]
+    Properties:
+      CodeUri: .
+      Handler: refresh.handler
+      LoggingConfig:
+        LogGroup: !Ref RefreshLogs
+      Environment:
+        Variables:
+          FORECAST_TABLE: !Ref ForecastTable
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt ForecastTable.Arn
+      Events:
+        Every3Hours:
+          Type: Schedule
+          Properties:
+            Schedule: rate(3 hours)
+            Description: Refresh the Open-Meteo visibility forecast
+
+Outputs:
+  ApiUrl:
+    Description: Put this in VITE_API_URL (Amplify environment variable, or .env.local for local dev)
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
