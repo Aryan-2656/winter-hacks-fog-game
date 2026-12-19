@@ -32,7 +32,7 @@ this.detail.style.cssText = "font-size: 14px; line-height: 1.8; color: #9ba0a4; 
     });
     this.black.append(this.title, this.detail, this.button);
 
-    this.message.style.cssText = `${overlay} ${text} left: 0; right: 0; top: 12%; font-size: 16px; transition: opacity 0.5s;`;
+    this.message.style.cssText = `${overlay} ${text} left: 0; right: 0; top: 12%; font-size: 16px; line-height: 1.8; white-space: pre-line; transition: opacity 0.5s;`;
 
     // Under the start screen, so "click to start" still shows if you press Esc.
     const start = document.getElementById("start");

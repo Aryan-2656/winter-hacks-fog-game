@@ -9,6 +9,7 @@ import { REWIND } from "../story/rewind";
 import { DRIVES } from "../story/drives";
 import { HAZARDS } from "../story/hazards";
 import { horn } from "../audio/cabin";
+import { RunLog } from "./runLog";
 
 // The things that happen on the road, one after another, in the fog.
 //
@@ -82,6 +83,10 @@ export class Encounter {
   private brakedAt = ""; // how the player was driving when the truck braked
   private brakedKmh = 0;
   private brakedBeam = "low";
+  private hazardZ = 0; // where the car was when the truck's brake lights came on
+  private hazardGap = 0; // metres to the truck at that moment
+  private log = new RunLog();
+  visibilityM = 60; // the fog scene keeps this up to date, for the run summary
   private truckBraking = false;
   private startZ: number;
 
@@ -157,6 +162,7 @@ export class Encounter {
 
     // Remember every frame of the drive, so a crash can be played backwards
     if (this.phase !== "crashed" && this.phase !== "rewinding" && this.phase !== "caption") {
+      this.log.tick(dt, car.speedKmh, car.highBeam, car.fogLamps);
       const p = this.truck.group.position;
       const others: number[] = [];
       for (const v of this.vehicles()) others.push(v.position.x, v.position.y, v.position.z);
@@ -218,6 +224,8 @@ export class Encounter {
           this.brakedAt = "yes";
           this.brakedKmh = Math.round(car.speedKmh);
           this.brakedBeam = car.highBeam ? "high" : "low";
+          this.hazardZ = car.group.position.z;
+          this.hazardGap = this.gap;
           this.phase = "braking";
         }
         break;
@@ -225,7 +233,12 @@ export class Encounter {
       case "braking":
         this.speed = Math.max(0, this.speed - c.brakeDecel * dt);
         if (this.speed === 0 && car.speed < 0.3 && this.gap > 0) {
-          this.screen.say(`You stopped with ${Math.max(this.gap, 0.1).toFixed(1)} m to spare.`);
+          const guessLine = this.log.finish(
+            this.attempt,
+            this.brakeEvent(true, this.gap),
+            this.hazardZ - car.group.position.z,
+          );
+          this.screen.say(`You stopped with ${Math.max(this.gap, 0.1).toFixed(1)} m to spare.${guessLine ? `\n${guessLine}` : ""}`);
           this.timer = CONFIG.crash.messageTime;
           this.phase = "stopped";
         }
@@ -474,12 +487,25 @@ export class Encounter {
   // (1.5 s to react, then braking at the same rate the car brakes).
   private brakeTruckLine() {
     if (!this.brakedAt) return "";
-    const v = this.brakedKmh / 3.6;
-    const stop = Math.round(v * 1.5 + (v * v) / (2 * CONFIG.car.brakeDecel));
+    const stop = Math.round(RunLog.needed(this.brakedKmh));
+    // In a crash: how far short the gap at the brake lights was of what this speed needs. If there
+    // was room and the player just braked too late, it's 0: the sim can't tell how far in they went.
+    const guessLine = this.log.finish(this.attempt, this.brakeEvent(false, Math.min(this.hazardGap - stop, 0)), stop);
     return HAZARDS.brakeTruck
       .replace("{kmh}", String(this.brakedKmh))
       .replace("{beam}", this.brakedBeam)
-      .replace("{stop}", String(stop));
+      .replace("{stop}", String(stop)) + (guessLine ? `\n${guessLine}` : "");
+  }
+
+  // The braking truck moment, for the run summary.
+  private brakeEvent(stoppedInTime: boolean, marginM: number) {
+    return {
+      km: (this.startZ - this.hazardZ) / CONFIG.plan.metresPerKm,
+      speedKmh: this.brakedKmh,
+      visibilityM: Math.round(this.visibilityM),
+      stoppedInTime,
+      marginM,
+    };
   }
 
   private startRewind() {
@@ -493,6 +519,7 @@ export class Encounter {
   // Back to the start of the road for another try, with the same vehicles at the same moments.
   private reset() {
     this.attempt++;
+    this.log.reset();
     this.truck.setCloth(this.attempt >= DRIVES.clothFromTry, DRIVES.cloth);
     this.recorder.clear();
     this.rng = seeded(this.seed);

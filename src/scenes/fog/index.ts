@@ -20,6 +20,7 @@ export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
     },
 
     update(dt) {
+      encounter.visibilityM = Math.min(segment.visibilityM, CONFIG.plan.maxVisibility);
       encounter.update(dt);
       const driven = startZ - car.group.position.z; // forward is -z
       segment = segmentAt(plan, driven);

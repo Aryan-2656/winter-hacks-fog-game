@@ -308,6 +308,11 @@ export const CONFIG = {
     carBack: 1.95, // from your car's origin to your rear bumper
   },
 
+  // How far a car needs to stop: reaction distance plus braking distance (see RunLog.needed)
+  stopping: {
+    reactionSeconds: 1.5,
+  },
+
   crash: {
     volume: 0.5, // of the bang, 0 to 1
     messageTime: 3.5, // how long "You stopped" stays up
