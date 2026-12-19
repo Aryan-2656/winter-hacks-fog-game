@@ -9,7 +9,8 @@ import { REWIND } from "../story/rewind";
 import { DRIVES } from "../story/drives";
 import { HAZARDS } from "../story/hazards";
 import { horn } from "../audio/cabin";
-import { RunLog } from "./runLog";
+import { RunLog, reactionForStopping } from "./runLog";
+import { GhostReplay } from "./ghostReplay";
 
 // The things that happen on the road, one after another, in the fog.
 //
@@ -44,7 +45,7 @@ import { RunLog } from "./runLog";
 type Phase =
   | "waiting" | "approaching" | "ahead" | "braking" | "stopped" | "leaving"
   | "slowAhead" | "slowLeaving"
-  | "crashed" | "rewinding" | "caption" | "finished";
+  | "crashed" | "replay" | "rewinding" | "caption" | "finished";
 
 // A small seeded random number generator, so a retry can repeat the same timing.
 function seeded(seed: number) {
@@ -85,6 +86,8 @@ export class Encounter {
   private brakedBeam = "low";
   private hazardZ = 0; // where the car was when the truck's brake lights came on
   private hazardGap = 0; // metres to the truck at that moment
+  private hazardVisibility = 60; // how far the player could see at that moment
+  private replay: GhostReplay;
   private log = new RunLog();
   visibilityM = 60; // the fog scene keeps this up to date, for the run summary
   private truckBraking = false;
@@ -106,6 +109,7 @@ export class Encounter {
 
   constructor(scene: THREE.Scene, private car: Car) {
     for (const v of this.vehicles()) scene.add(v);
+    this.replay = new GhostReplay(scene);
     this.startZ = car.group.position.z;
   }
 
@@ -132,6 +136,44 @@ export class Encounter {
     return this.car.group.position.z - CONFIG.truck.carFront - this.truck.group.position.z;
   }
 
+  // For the tips: is the player driving (not crashed, replaying, rewinding or reading a caption)?
+  get driving() {
+    return !["crashed", "replay", "rewinding", "caption", "finished"].includes(this.phase);
+  }
+
+  get truckBrakingAhead() {
+    return this.truckBraking && this.phase === "braking";
+  }
+
+  // For the tips: metres to what's ahead, or Infinity when there's nothing there.
+  get truckGap() {
+    const live = this.phase === "approaching" || this.phase === "ahead" || this.phase === "braking";
+    return live && this.truck.group.position.y > -100 ? this.gap : Infinity;
+  }
+
+  get slowGap() {
+    const s = this.slow.group.position;
+    const live = this.phase === "slowAhead" || this.phase === "slowLeaving";
+    return live && s.y > -100 ? this.car.group.position.z - CONFIG.truck.carFront - s.z : Infinity;
+  }
+
+  get oncomingGap() {
+    const front = this.car.group.position.z - CONFIG.truck.carFront;
+    let best = Infinity;
+    for (const t of this.traffic) {
+      const p = t.group.position;
+      if (p.y < -100) continue;
+      const gap = front - (p.z + t.length / 2);
+      if (gap > -2 && gap < best) best = gap;
+    }
+    return best;
+  }
+
+  // The camera to draw from instead of the driver's eyes, while the ghost replay is on.
+  get view() {
+    return this.replay.active ? this.replay.camera : null;
+  }
+
   // True once the scene is over (see src/story/drives.ts).
   get finished() {
     return this.phase === "finished";
@@ -145,10 +187,20 @@ export class Encounter {
     return Math.abs(car.x - x) < 0.95 + halfWidth && front < zMax && back > zMin;
   }
 
-  private crashWith(detail: string, tip = "") {
-    this.screen.crash(detail, tip);
+  private crashWith(detail: string, tip = "", canReplay = false) {
+    this.screen.crash(detail, tip, canReplay);
     this.screen.onRetry = () => {
       if (this.phase === "crashed") this.startRewind();
+    };
+    this.screen.onReplay = () => {
+      if (this.phase !== "crashed") return;
+      // Clear the road for the replay: only the truck, where the lights reached, and the ghosts
+      for (const v of this.vehicles()) if (v !== this.truck.group) v.position.y = -1000;
+      this.truck.setBraking(true);
+      const front = this.car.group.position.z - CONFIG.truck.carFront;
+      this.replay.start(front, this.hazardVisibility, this.truck, reactionForStopping());
+      this.screen.reveal();
+      this.phase = "replay";
     };
     this.car.speed = 0;
     this.timer = 0;
@@ -161,7 +213,7 @@ export class Encounter {
     const car = this.car;
 
     // Remember every frame of the drive, so a crash can be played backwards
-    if (this.phase !== "crashed" && this.phase !== "rewinding" && this.phase !== "caption") {
+    if (this.phase !== "crashed" && this.phase !== "replay" && this.phase !== "rewinding" && this.phase !== "caption") {
       this.log.tick(dt, car.speedKmh, car.highBeam, car.fogLamps);
       const p = this.truck.group.position;
       const others: number[] = [];
@@ -181,7 +233,7 @@ export class Encounter {
 
     // Cars coming the other way, and the one that comes up behind if you stop. They run through every
     // phase of the drive except the crash, the rewind and the end.
-    if (this.phase !== "crashed" && this.phase !== "rewinding" && this.phase !== "caption" && this.phase !== "finished") {
+    if (this.phase !== "crashed" && this.phase !== "replay" && this.phase !== "rewinding" && this.phase !== "caption" && this.phase !== "finished") {
       this.updateTraffic(dt);
       this.updateFollower(dt);
       if ((this.phase as Phase) === "crashed") return;
@@ -226,6 +278,7 @@ export class Encounter {
           this.brakedBeam = car.highBeam ? "high" : "low";
           this.hazardZ = car.group.position.z;
           this.hazardGap = this.gap;
+          this.hazardVisibility = this.visibilityM;
           this.phase = "braking";
         }
         break;
@@ -283,6 +336,14 @@ export class Encounter {
         return; // waits for the try again button
 
 
+      case "replay":
+        car.speed = 0;
+        if (this.replay.update(dt)) {
+          this.replay.stop();
+          this.startRewind();
+        }
+        return;
+
       case "rewinding": {
         this.rewindT += dt;
         const p = Math.min(this.rewindT / this.rewindLen, 1);
@@ -328,6 +389,7 @@ export class Encounter {
       this.crashWith(
         this.brakeTruckLine(),
         this.brakedBeam === "high" ? HAZARDS.tips.brakeTruckHighBeam : HAZARDS.tips.brakeTruckSpeed,
+        this.brakedAt !== "",
       );
     } else if (this.gap < -(length + 2) && (this.phase === "approaching" || this.phase === "ahead" || this.phase === "braking")) {
       // You went round it and are past. It is behind you now
@@ -477,6 +539,7 @@ export class Encounter {
   // Take everything out of the world and clear any message, for when the scene ends.
   dispose() {
     this.effect.stop();
+    this.replay.stop();
     this.screen.clear();
     this.screen.say("");
     for (const v of this.vehicles()) v.removeFromParent();

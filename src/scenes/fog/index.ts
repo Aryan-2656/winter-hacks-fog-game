@@ -1,5 +1,6 @@
 import { CONFIG } from "../../drive/config";
 import { Encounter } from "../../drive/encounter";
+import { Coach } from "../../drive/coach";
 import { MOCK_PLAN } from "../../drive/mockPlan";
 import { segmentAt } from "../../drive/plan";
 import type { GameScene, SceneContext } from "../types";
@@ -9,6 +10,7 @@ import type { GameScene, SceneContext } from "../types";
 // It never ends on its own yet. Later scenes will decide when it's over.
 export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
   const encounter = new Encounter(scene, car);
+  const coach = new Coach(car, encounter);
   const startZ = car.group.position.z;
   const plan = MOCK_PLAN; // swap for the real plan once the planner exists
   let segment = segmentAt(plan, 0);
@@ -19,6 +21,10 @@ export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
       return encounter.finished;
     },
 
+    get view() {
+      return encounter.view;
+    },
+
     update(dt) {
       encounter.visibilityM = Math.min(segment.visibilityM, CONFIG.plan.maxVisibility);
       encounter.update(dt);
@@ -26,10 +32,13 @@ export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
       segment = segmentAt(plan, driven);
       fog.setLowBeamVisibility(Math.min(segment.visibilityM, CONFIG.plan.maxVisibility));
       fog.setFogLampBoost(car.fogLamps ? CONFIG.fogLamps.visibilityBoost : 0);
+      fog.setReplay(encounter.view !== null);
+      coach.update(dt, Math.min(segment.visibilityM, CONFIG.plan.maxVisibility) + (car.fogLamps ? CONFIG.fogLamps.visibilityBoost : 0));
     },
 
     dispose() {
       encounter.dispose();
+      coach.dispose();
     },
 
     status() {

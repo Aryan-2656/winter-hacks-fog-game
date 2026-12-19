@@ -14,6 +14,7 @@ export class FogRenderer {
   visibility: number = CONFIG.fog.low.visibility;
 
   private blend = 0; // 0 = low beam, 1 = high beam
+  private replay = false; // the ghost replay: fog lifted, no beam glow, no car interior
   private lampBoost = 0; // fog lamps: how much further you see on low beam, eased
   private targetLampBoost = 0;
   // Low-beam visibility right now, and where it's drifting to. High beam scales from it.
@@ -199,6 +200,11 @@ export class FogRenderer {
     this.targetLampBoost = boost;
   }
 
+  // For the ghost replay, seen from above: lift the fog and drop the headlight glow and the interior.
+  setReplay(on: boolean) {
+    this.replay = on;
+  }
+
   setLowBeamVisibility(metres: number) {
     this.targetLowVisibility = metres;
   }
@@ -221,6 +227,10 @@ export class FogRenderer {
     u.beamRise.value = mix(low.beamRise, high.beamRise);
     u.beamWidth.value = mix(low.beamWidth, high.beamWidth);
     u.highAmount.value = this.blend;
+    if (this.replay) {
+      u.visibility.value = CONFIG.replay.visibility;
+      u.glow.value = 0;
+    }
     u.time.value += dt;
   }
 
@@ -250,6 +260,7 @@ export class FogRenderer {
     r.setRenderTarget(output);
     r.render(this.quad, this.quadCamera);
 
+    if (this.replay) return; // seen from outside: the inside of the car isn't drawn
     r.autoClear = false;
     r.clearDepth();
     camera.layers.set(INTERIOR_LAYER);

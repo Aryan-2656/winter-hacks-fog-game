@@ -308,9 +308,40 @@ export const CONFIG = {
     carBack: 1.95, // from your car's origin to your rear bumper
   },
 
-  // How far a car needs to stop: reaction distance plus braking distance (see RunLog.needed)
-  stopping: {
-    reactionSeconds: 1.5,
+  // When the tips show (words in src/story/tips.ts)
+  coach: {
+    brakeWithin: 90, // metres: "brake now" when the truck ahead is braking this close
+    oncomingWithin: 120, // metres: "get back in your lane" when a car coming the other way is this close
+    truckSeenWithin: 110, // metres: "tail lights ahead" when the truck first gets this close
+    slowSeenWithin: 110,
+    stoppedAfter: 2, // seconds stopped on the road before the hazards tip
+    mistAbove: 0.45, // windscreen mist level for the demister tip
+    tooFastBy: 8, // km/h over the safe speed for this fog...
+    tooFastAfter: 3, // ...for this many seconds before the tip
+    fogLampsAfter: 8, // seconds into the drive before the fog lamps tip
+  },
+
+  // The reaction test before the drive.
+  reaction: {
+    trials: 4,
+    waitMin: 1.5, // seconds before the light, picked at random between these
+    waitMax: 3.5,
+    tooSlow: 1.5, // seconds: slower than this counts as a miss and the trial is repeated
+    marginS: 1.0, // added to the result for the drive: a key press is quicker than braking in a real car. Illustrative
+  },
+
+  // The ghost replay: the view from above, with the fog lifted.
+  replay: {
+    cameraHeight: 13, // metres above the road
+    cameraBack: 4, // metres behind where the cars start
+    lookAhead: 0.9, // aim this share of the visibility down the road
+    follow: 0.45, // the camera glides forward this share of how far the cars have gone, so it ends close
+    fov: 42,
+    light: 2.2, // a soft light over the road so the truck and the cars can be seen from above
+    tagRise: 1.3, // metres each speed label sits above the one to its left, so they don't overlap
+    visibility: 400, // metres: the fog, lifted for the replay
+    lanes: [-2.6, -0.87, 0.87, 2.6], // x of each ghost, left to right, slowest first
+    opacity: 0.5,
   },
 
   crash: {

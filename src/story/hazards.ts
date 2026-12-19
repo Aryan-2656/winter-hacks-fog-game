@@ -3,7 +3,7 @@
 export const HAZARDS = {
   crash: {
     oncoming: "A car was coming the other way.",
-    slowTruckSide: "You pulled out into the truck.",
+    slowTruckSide: "You hit the slow truck while changing lanes.",
     slowTruckRear: "You came up on the truck faster than you could stop.",
     follower: "You were stopped on the road with no hazard lights.",
   },
@@ -15,7 +15,7 @@ export const HAZARDS = {
     brakeTruckHighBeam: "High beam bounces off the fog and you see less, not more. Use low beam, and turn on fog lamps (F).",
     brakeTruckSpeed: "Slow down until you can stop inside the distance you can see. Fog lamps (F) help on low beam.",
     slowTruckRear: "Ease off as soon as you see a faint glow ahead. Slow vehicles are closer than they look.",
-    slowTruckSide: "Don't pull out when you can't see the road ahead. Stay behind it. It will turn off.",
+    slowTruckSide: "Don't overtake when you can't see the road ahead. Stay behind the slow truck: it turns off the road soon.",
     oncoming: "Don't overtake in fog. You won't see a car coming until it is almost on you.",
     follower: "If you have to stop on the road, put the hazard lights on (H) so others can see you.",
   },

@@ -72,6 +72,6 @@ renderer.setAnimationLoop(() => {
 
   filter.update(frame);
   filter.resize();
-  fog.render(scene, camera, car.group, filter.target);
+  fog.render(scene, scenes.view ?? camera, car.group, filter.target);
   filter.render();
 });

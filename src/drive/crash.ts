@@ -1,6 +1,7 @@
 import { CONFIG } from "./config";
 import { REWIND } from "../story/rewind";
 import { HAZARDS } from "../story/hazards";
+import { GHOSTS } from "../story/ghosts";
 
 // What the player sees and hears when a drive ends. Kept simple on purpose:
 // the proper rewind effect and sound design can replace this later.
@@ -10,7 +11,11 @@ export class CrashScreen {
   private detail = document.createElement("div");
   private message = document.createElement("div");
   private button = document.createElement("button");
+  private replayButton = document.createElement("button");
+  private buttons = document.createElement("div");
+  private canReplay = false;
   onRetry: () => void = () => {};
+  onReplay: () => void = () => {};
 
   constructor() {
     const text = "font-family: monospace; color: #cfd3d6; text-shadow: 0 0 4px #000; text-align: center;";
@@ -19,18 +24,24 @@ export class CrashScreen {
     this.black.style.cssText = `${overlay} ${text} inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;`;
     this.title.style.cssText = "font-size: 22px; opacity: 0; transition: opacity 0.8s;";
 this.detail.style.cssText = "font-size: 14px; line-height: 1.8; color: #9ba0a4; opacity: 0; transition: opacity 0.8s; white-space: pre-line; max-width: 52ch;";
-    this.button.textContent = REWIND.tryAgain;
-    this.button.style.cssText =
-      "margin-top: 22px; padding: 10px 26px; background: transparent; color: #cfd3d6; border: 1px solid #cfd3d6;" +
-      "font: inherit; font-size: 14px; letter-spacing: 0.15em; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.8s;";
-    this.button.addEventListener("mouseenter", () => (this.button.style.background = "#1f2224"));
-    this.button.addEventListener("mouseleave", () => (this.button.style.background = "transparent"));
-    this.button.addEventListener("click", () => {
-      this.setButton(false);
-      document.querySelector("canvas")?.requestPointerLock()?.catch(() => {}); // back into the game
-      this.onRetry();
-    });
-    this.black.append(this.title, this.detail, this.button);
+    this.buttons.style.cssText = "display: flex; gap: 14px; margin-top: 22px;";
+    const style = (b: HTMLButtonElement, label: string, then: () => void) => {
+      b.textContent = label;
+      b.style.cssText =
+        "padding: 10px 26px; background: transparent; color: #cfd3d6; border: 1px solid #cfd3d6;" +
+        "font: inherit; font-size: 14px; letter-spacing: 0.15em; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.8s;";
+      b.addEventListener("mouseenter", () => (b.style.background = "#1f2224"));
+      b.addEventListener("mouseleave", () => (b.style.background = "transparent"));
+      b.addEventListener("click", () => {
+        this.setButton(false);
+        document.querySelector("canvas")?.requestPointerLock()?.catch(() => {}); // back into the game
+        then();
+      });
+    };
+    style(this.replayButton, GHOSTS.replayButton, () => this.onReplay());
+    style(this.button, REWIND.tryAgain, () => this.onRetry());
+    this.buttons.append(this.replayButton, this.button);
+    this.black.append(this.title, this.detail, this.buttons);
 
     this.message.style.cssText = `${overlay} ${text} left: 0; right: 0; top: 12%; font-size: 16px; line-height: 1.8; white-space: pre-line; transition: opacity 0.5s;`;
 
@@ -41,11 +52,16 @@ this.detail.style.cssText = "font-size: 14px; line-height: 1.8; color: #9ba0a4; 
   }
 
   private setButton(on: boolean) {
-    this.button.style.opacity = on ? "1" : "0";
-    this.button.style.pointerEvents = on ? "auto" : "none";
+    for (const b of [this.button, this.replayButton]) {
+      const show = on && (b === this.button || this.canReplay);
+      b.style.opacity = show ? "1" : "0";
+      b.style.pointerEvents = show ? "auto" : "none";
+      b.style.display = b === this.replayButton && !this.canReplay ? "none" : "";
+    }
   }
 
-  crash(detail: string, tip = "") {
+  crash(detail: string, tip = "", canReplay = false) {
+    this.canReplay = canReplay;
     this.say("");
     this.title.textContent = "";
     const what = document.createElement("div");
@@ -60,10 +76,9 @@ this.detail.style.cssText = "font-size: 14px; line-height: 1.8; color: #9ba0a4; 
     // letting go of the mouse pauses it.
     const delay = `${REWIND.detailAfter}s`;
     this.detail.style.transition = `opacity 0.8s ${delay}`;
-    this.button.style.transition = `opacity 0.8s ${delay}`;
+    for (const b of [this.button, this.replayButton]) b.style.transition = `opacity 0.8s ${delay}`;
     this.detail.style.opacity = "1";
-    this.button.style.opacity = "1";
-    this.button.style.pointerEvents = "auto";
+    this.setButton(true);
     this.black.style.zIndex = "20"; // over the pause screen, so the button can be clicked
     this.black.style.pointerEvents = "auto";
     // The mouse is locked to the game while you drive. Let go of it so you can click

@@ -18,6 +18,8 @@ export interface GameScene {
   readonly done: boolean;
   // Remove everything this scene added to the world.
   dispose(): void;
+  // Optional camera to draw from instead of the driver's eyes (the ghost replay uses one).
+  readonly view?: THREE.PerspectiveCamera | null;
   // Optional line for the debug HUD.
   status?(): string;
 }

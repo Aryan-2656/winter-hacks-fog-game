@@ -31,6 +31,11 @@ export class SceneRunner {
     }
   }
 
+  // The camera the current scene wants drawn from, or null for the driver's eyes.
+  get view() {
+    return this.current.view ?? null;
+  }
+
   status() {
     return this.current.status?.() ?? "";
   }

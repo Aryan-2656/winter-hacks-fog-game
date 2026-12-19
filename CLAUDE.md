@@ -50,6 +50,10 @@ Controls: `W` speed up, `S` brake, `L` low/high beam, `F` fog lamps, `H` hazard 
   - Traffic: a truck that brakes in front of you, a slow truck, oncoming cars, and a car that comes up behind if you stop on the road. Code in `src/drive/encounter.ts` and `vehicles.ts`; tuning in `src/drive/config.ts`.
   - Crash, then a crash screen that says what went wrong and what to do next time, then a "try again" button, a tape rewind, and a second drive where the truck has a red cloth. Words in `src/story/rewind.ts`, `hazards.ts` and `drives.ts`.
   - Small sound effects (bang, rewind whoosh, switch clicks, horn) made in code in `src/audio/` and `src/drive/`.
+  - A reaction test before the drive (`src/scenes/reaction/`, words in `src/story/reaction.ts`). Your time goes into the run summary and the stopping distances.
+  - A ghost replay after the braking-truck crash: an overhead view of cars at the safe speed, 60, 80 and 100 km/h braking from where your lights reached (`src/drive/ghostReplay.ts`, words in `src/story/ghosts.ts`).
+  - Stopping distances everywhere come from Ishaan's `shared/stopping.ts` (IRC 66).
+  - Tips before things happen, with the key to press (`src/drive/coach.ts`, words in `src/story/tips.ts`).
 - **Not built:** the phone, interact (`E`), proper sound design, the other scenes, any story text beyond the lines above
 
 **About the scene system:** each scene has its own folder in `src/scenes/`. They'll play in order, and `?scene=dhaba` will jump straight to one. If you add a scene, copy how `src/scenes/fog/` is set up.
