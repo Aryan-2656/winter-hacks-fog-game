@@ -12,6 +12,7 @@ import type { GameScene, SceneContext } from "../types";
 export function createFogScene({ scene, car, fog, road }: SceneContext): GameScene {
   const encounter = new Encounter(scene, car, road);
   const guide = new Guide(car, encounter, fog);
+  if (import.meta.env.DEV) Object.assign(window, { __encounter: encounter, __guide: guide }); // for testing
   const ending = new Ending(scene, car);
   let endingWait = 0; // seconds since the last task was done
   const startZ = car.group.position.z;
@@ -44,12 +45,13 @@ export function createFogScene({ scene, car, fog, road }: SceneContext): GameSce
         : (guide.visibility ?? Math.min(segment.visibilityM, CONFIG.plan.maxVisibility));
       encounter.visibilityM = visibility;
       encounter.update(dt);
+      car.engineOn = encounter.driving && !ending.active; // not over crashes, rewinds, replays or the ending
       const driven = startZ - car.group.position.z; // forward is -z
       segment = segmentAt(plan, driven);
       fog.setLowBeamVisibility(visibility);
       fog.setFogLampBoost(car.fogLamps ? CONFIG.fogLamps.visibilityBoost : 0);
-      fog.setReplay(encounter.view !== null);
-      fog.setOutside(ending.active);
+      fog.setReplay(encounter.ghostsShowing);
+      fog.setOutside(ending.active || encounter.view !== null);
       guide.update(dt);
     },
 

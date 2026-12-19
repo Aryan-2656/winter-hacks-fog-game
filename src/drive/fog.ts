@@ -61,6 +61,9 @@ export class FogRenderer {
         glow: { value: CONFIG.fog.low.glow },
         beamTop: { value: CONFIG.fog.low.beamTop },
         wisps: { value: CONFIG.fog.wisps },
+        lampGlow: { value: 0 },
+        lampGlowHeight: { value: CONFIG.fogLamps.glowHeight },
+        lampGlowReach: { value: CONFIG.fogLamps.glowReach },
         carZ: { value: 0 },
         time: { value: 0 },
       },
@@ -93,6 +96,9 @@ export class FogRenderer {
         uniform float glow;
         uniform float beamTop;
         uniform float wisps;
+        uniform float lampGlow;
+        uniform float lampGlowHeight;
+        uniform float lampGlowReach;
         uniform float carZ;
         uniform float time;
         varying vec2 vUv;
@@ -183,6 +189,12 @@ export class FogRenderer {
             float beam = vert * mix(broad, lobes * 1.4, lobeShare) * 0.6;
             float patchy = mix(1.0, 2.0 * noise(vec3(p.x, p.y, p.z + carZ) * 0.3 + vec3(time * 0.15, 0.0, 0.0)), wisps);
             lit += beam * patchy * exp(-ahead / 14.0) * exp(-s / visibility) * stepLen;
+            // Fog lamps: a low, wide wash close to the road, spreading out to the verges
+            if (lampGlow > 0.0) {
+              float lw = p.x / (1.2 + 0.7 * ahead);
+              float lh = max(p.y, 0.0) / lampGlowHeight;
+              lit += lampGlow * exp(-lw * lw - lh * lh) * patchy * exp(-ahead / lampGlowReach) * exp(-s / visibility) * stepLen;
+            }
           }
           col += beamColor * glow * lit * 0.02;
 
@@ -232,11 +244,32 @@ export class FogRenderer {
     u.beamRise.value = mix(low.beamRise, high.beamRise);
     u.beamWidth.value = mix(low.beamWidth, high.beamWidth);
     u.highAmount.value = this.blend;
+    // The fog lamps' wash, eased in and out with them (washed out on high beam anyway)
+    u.lampGlow.value = (this.lampBoost / CONFIG.fogLamps.visibilityBoost) * CONFIG.fogLamps.glow;
     if (this.replay) {
       u.visibility.value = CONFIG.replay.visibility;
       u.glow.value = 0;
     }
     u.time.value += dt;
+  }
+
+  // A mirror's view: the world and the fog over it, drawn small into `output` (no car interior).
+  // `scratch` is the mirror's own target for the raw scene, with a depth texture.
+  renderMirror(scene: THREE.Scene, camera: THREE.Camera, car: THREE.Object3D, scratch: THREE.WebGLRenderTarget, output: THREE.WebGLRenderTarget) {
+    const r = this.renderer;
+    const u = this.quad.material.uniforms;
+    u.viewToCar.value.copy(car.matrixWorld).invert().multiply(camera.matrixWorld);
+    u.projectionInverse.value.copy(camera.projectionMatrixInverse);
+    u.carZ.value = car.position.z;
+    u.tColor.value = scratch.texture;
+    u.tDepth.value = scratch.depthTexture;
+    r.setRenderTarget(scratch);
+    r.render(scene, camera);
+    r.setRenderTarget(output);
+    r.render(this.quad, this.quadCamera);
+    u.tColor.value = this.target.texture;
+    u.tDepth.value = this.target.depthTexture;
+    r.setRenderTarget(null);
   }
 
   // Draws the finished frame into `output`, or straight to the screen if it's null.

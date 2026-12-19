@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { CONFIG } from "./drive/config";
 import { Road } from "./drive/road";
+import { damage } from "./drive/damage";
+import { Mirrors } from "./drive/mirrors";
 import { Car } from "./drive/car";
 import { Input } from "./drive/input";
 import { FogRenderer } from "./drive/fog";
@@ -40,6 +42,7 @@ scene.add(car.group);
 
 const input = new Input(renderer.domElement, () => car.toggleBeam());
 const scenes = new SceneRunner({ scene, car, fog, road });
+const mirrors = new Mirrors(car.group, fog); // the road behind, in the three mirrors
 
 const menu = new Menu(renderer.domElement);
 
@@ -52,7 +55,7 @@ window.addEventListener("resize", () => {
 });
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { __car: car, __input: input, __scenes: scenes, __filter: filter, __auto: autoResolution, __menu: menu });
+  Object.assign(window, { __car: car, __input: input, __scenes: scenes, __filter: filter, __auto: autoResolution, __menu: menu, __fog: fog, __road: road, __damage: damage, __mirrors: mirrors, __renderer: renderer });
 }
 
 const clock = new THREE.Clock();
@@ -72,6 +75,7 @@ renderer.setAnimationLoop(() => {
 
   filter.update(frame);
   filter.resize();
+  if (!scenes.view) mirrors.render(scene);
   fog.render(scene, scenes.view ?? camera, car.group, filter.target);
   filter.render();
 });
