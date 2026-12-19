@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import { CONFIG } from "./config";
 import type { Car } from "./car";
 import { Truck } from "./truck";
@@ -12,6 +12,8 @@ import { horn } from "../audio/cabin";
 import { RunLog, reactionForStopping } from "./runLog";
 import { GUIDE } from "../story/guide";
 import { GhostReplay } from "./ghostReplay";
+import { SideRoad } from "./sideRoad";
+import type { Road } from "./road";
 
 // The things that happen on the road, one after another, in the fog.
 //
@@ -89,6 +91,13 @@ export class Encounter {
   private hazardGap = 0; // metres to the truck at that moment
   private hazardVisibility = 60; // how far the player could see at that moment
   private replay: GhostReplay;
+  private sideRoad: SideRoad;
+  // The slow truck's turn: where its cab started (x, z), where its back is, how far along it is
+  private turnStart = new THREE.Vector2();
+  private turnRear = new THREE.Vector2();
+  private turnDistance = 0;
+  private turnTime = 0;
+  private turning = false; // past the corner: it doesn't stop again
   private log = new RunLog();
   visibilityM = 60; // the fog scene keeps this up to date, for the run summary
   hold = false; // the guided drive holds the next truck back until the player is ready for it
@@ -110,8 +119,9 @@ export class Encounter {
   private rewindT = 0;
   private rewindLen = 0;
 
-  constructor(scene: THREE.Scene, private car: Car) {
+  constructor(scene: THREE.Scene, private car: Car, private road?: Road) {
     for (const v of this.vehicles()) scene.add(v);
+    this.sideRoad = new SideRoad(scene);
     this.replay = new GhostReplay(scene);
     this.startZ = car.group.position.z;
   }
@@ -142,6 +152,11 @@ export class Encounter {
   // For the tips: is the player driving (not crashed, replaying, rewinding or reading a caption)?
   get driving() {
     return !["crashed", "replay", "rewinding", "caption", "finished"].includes(this.phase);
+  }
+
+  // Clear the line in the middle of the screen (the ending takes over)
+  clearMessage() {
+    this.screen.say("");
   }
 
   // What's happening, for the guided drive
@@ -418,15 +433,15 @@ export class Encounter {
     const O = CONFIG.overtake;
     const car = this.car;
     const s = this.slow.group.position;
-    if (leaving) {
-      this.slowSpeed += 2.5 * dt;
-      s.x = Math.max(s.x - 1.6 * dt, -8); // off onto a side road on the left
-    }
     const gap = car.group.position.z - CONFIG.truck.carFront - s.z; // positive while you are behind it
-    // If you're slower than it, it waits out of sight ahead instead of driving away for good
-    if (!leaving) this.slowSpeed = gap > CONFIG.truck.spawnGap ? Math.min(O.slowSpeed, car.speed * 0.7) : O.slowSpeed;
-    s.z -= this.slowSpeed * dt;
-    if (this.hits(s.x, s.z - O.length, s.z, 1.25)) {
+    if (leaving) this.turnSlowTruck(dt, gap);
+    else {
+      // If you're slower than it, it waits out of sight ahead instead of driving away for good
+      this.slowSpeed = gap > CONFIG.truck.spawnGap ? Math.min(O.slowSpeed, car.speed * 0.7) : O.slowSpeed;
+      s.z -= this.slowSpeed * dt;
+    }
+    // Hitting it: only while it's still mostly straight in the lane
+    if (Math.abs(this.slow.group.rotation.y) < 0.3 && this.hits(s.x, s.z - O.length, s.z, 1.25)) {
       const rear = Math.abs(car.group.position.x - s.x) < 0.8;
       this.crashWith(
         rear ? HAZARDS.crash.slowTruckRear : HAZARDS.crash.slowTruckSide,
@@ -435,10 +450,10 @@ export class Encounter {
       return;
     }
     if (!leaving && gap > 0 && gap < O.behindWithin && Math.abs(car.group.position.x - s.x) < 2.2) this.behindTime += dt;
-    if (!leaving && this.behindTime > O.turnOffAfter) this.phase = "slowLeaving";
+    if (!leaving && this.behindTime > O.turnOffAfter) this.beginTurn();
 
-    // Past it (you overtook), or it is far ahead and out of the way (it turned off)
-    if (gap < -(O.length + 3) || (leaving && (gap > CONFIG.truck.spawnGap || s.x <= -8))) {
+    // Past it (you overtook), or it has gone off down the side road
+    if ((!leaving && gap < -(O.length + 3)) || (leaving && s.x <= O.turn.goneAtX)) {
       this.slow.hide();
       this.timer = this.random(CONFIG.truck.nextWait);
       this.kind = "brake";
@@ -454,6 +469,60 @@ export class Encounter {
         this.startRewind();
       }
     }
+  }
+
+  // The slow truck turns off: a side road appears ahead on the left, and the truck signals, slows and
+  // swings into it. Its cab follows the path; the back of it trails behind, like a real truck.
+  private beginTurn() {
+    const T = CONFIG.overtake.turn;
+    const s = this.slow.group.position;
+    this.turnStart.set(s.x, s.z - CONFIG.overtake.length); // the front of the cab
+    this.turnRear.set(s.x, s.z);
+    this.turnDistance = 0;
+    this.turnTime = 0;
+    this.turning = false;
+    const sideZ = this.turnStart.y - T.approach - T.radius; // the side road's centre line
+    this.sideRoad.place(sideZ);
+    const S = CONFIG.sideRoad;
+    const half = S.width / 2 + S.flare + 1;
+    this.road?.setClearArea({ xMin: -200, xMax: -CONFIG.road.width / 2 - 0.5, zMin: sideZ - half, zMax: sideZ + half });
+    this.phase = "slowLeaving";
+  }
+
+  private turnSlowTruck(dt: number, gap: number) {
+    const T = CONFIG.overtake.turn;
+    const arc = (T.radius * Math.PI) / 2;
+    this.turnTime += dt;
+    // Slow down on the way to the turn, go round slowly, then drive off down the side road
+    if (!this.turning && gap > T.within && this.turnDistance >= T.approach - 2.5) {
+      // Wait at the corner, indicator going, until you're close enough to see it turn
+      this.slowSpeed = Math.max(0, this.slowSpeed - 2.5 * dt);
+    } else if (this.turnDistance < T.approach) this.slowSpeed = Math.max(T.speed, this.slowSpeed - T.slowDecel * dt);
+    else if (this.turnDistance > T.approach + arc) this.slowSpeed = Math.min(T.awaySpeed, this.slowSpeed + T.awayAccel * dt);
+    else this.slowSpeed = T.speed;
+    this.turnDistance += this.slowSpeed * dt;
+    if (!this.turning && gap > T.within) this.turnDistance = Math.min(this.turnDistance, T.approach - 0.5);
+    if (this.turnDistance >= T.approach) this.turning = true;
+
+    // Where the front of the cab is on the path
+    const d = this.turnDistance;
+    const { x: x0, y: z0 } = this.turnStart;
+    const zA = z0 - T.approach;
+    const front = new THREE.Vector2();
+    if (d < T.approach) front.set(x0, z0 - d);
+    else if (d < T.approach + arc) {
+      const a = (d - T.approach) / T.radius;
+      front.set(x0 - T.radius + T.radius * Math.cos(a), zA - T.radius * Math.sin(a));
+    } else front.set(x0 - T.radius - (d - T.approach - arc), zA - T.radius);
+
+    // The back follows the front at the truck's length, so it cuts the corner a little
+    const dir = front.clone().sub(this.turnRear).normalize();
+    this.turnRear.copy(front).addScaledVector(dir, -CONFIG.overtake.length);
+    const g = this.slow.group;
+    g.position.x = this.turnRear.x;
+    g.position.z = this.turnRear.y;
+    g.rotation.y = Math.atan2(-dir.x, -dir.y);
+    this.slow.setIndicator(Math.floor(this.turnTime * T.blinkHz * 2) % 2 === 0);
   }
 
   // Cars coming the other way in the right lane. They are always there, so pulling out is always a risk.
@@ -586,6 +655,8 @@ export class Encounter {
   }
 
   private startRewind() {
+    this.slow.group.rotation.y = 0; // the rewind only plays positions back
+    this.slow.setIndicator(false);
     this.rewindT = 0;
     this.rewindLen = rewindSeconds(this.recorder.duration);
     this.screen.reveal();
@@ -603,6 +674,8 @@ export class Encounter {
     this.trafficRng = seeded(this.seed ^ 0x9e3779b9);
     this.truck.hide();
     this.slow.hide();
+    this.sideRoad.hide();
+    this.road?.setClearArea(null);
     for (const t of this.traffic) t.hide();
     this.follower.hide();
     this.horned.clear();

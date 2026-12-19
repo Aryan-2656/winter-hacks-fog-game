@@ -295,8 +295,29 @@ export const CONFIG = {
     slowSpeed: 6.5, // m/s
     turnOffAfter: 26, // seconds behind it before it turns off the road, so waiting works
     behindWithin: 100, // metres: waiting this far back (a long gap is right in fog) still counts
+    // Turning off into the side road: it signals and slows for `approach` metres, waits at the corner
+    // until you are within `within` metres (so you see it go), swings round on an arc of `radius`,
+    // then drives away down the side road. Speeds in m/s.
+    turn: { approach: 30, within: 35, radius: 9, speed: 2.2, slowDecel: 1.2, awayAccel: 0.8, awaySpeed: 5, blinkHz: 1.4, goneAtX: -45 },
     length: 7.6,
   },
+
+  // The ending: the camera stays on the road while the car drives on into the fog
+  ending: {
+    after: 4, // seconds after the last task before it starts
+    kmh: 38, // the car's speed as it drives away
+    cameraSide: 2.6, // metres to the right of the car's lane
+    cameraHeight: 1.3,
+    cameraBack: 7, // behind the car where it starts
+    fov: 50,
+    rise: 0.35, // metres the camera rises over the shot
+    visibility: 75, // low-beam visibility for the shot, so the car takes a while to go
+    textAfter: 6, // seconds into the shot before the words fade in
+    againAfter: 10, // and before "drive again"
+  },
+
+  // The village road the slow truck turns into
+  sideRoad: { width: 6, length: 90, flare: 3 },
 
   // A car that comes up behind you if you stop on the road. Hazard lights make it slow down.
   follower: {

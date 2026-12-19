@@ -1,6 +1,7 @@
 import { CONFIG } from "../../drive/config";
 import { Encounter } from "../../drive/encounter";
 import { Guide } from "../../drive/guide";
+import { Ending } from "../../drive/ending";
 import { MOCK_PLAN } from "../../drive/mockPlan";
 import { segmentAt } from "../../drive/plan";
 import type { GameScene, SceneContext } from "../types";
@@ -8,9 +9,11 @@ import type { GameScene, SceneContext } from "../types";
 // The fog drive: the plan sets how thick the fog is on each stretch,
 // and a truck brakes in front of you every so often.
 // It never ends on its own yet. Later scenes will decide when it's over.
-export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
-  const encounter = new Encounter(scene, car);
+export function createFogScene({ scene, car, fog, road }: SceneContext): GameScene {
+  const encounter = new Encounter(scene, car, road);
   const guide = new Guide(car, encounter, fog);
+  const ending = new Ending(scene, car);
+  let endingWait = 0; // seconds since the last task was done
   const startZ = car.group.position.z;
   const plan = MOCK_PLAN; // swap for the real plan once the planner exists
   let segment = segmentAt(plan, 0);
@@ -22,11 +25,23 @@ export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
     },
 
     get view() {
-      return encounter.view;
+      return encounter.view ?? (ending.active ? ending.camera : null);
     },
 
     update(dt) {
-      const visibility = guide.visibility ?? Math.min(segment.visibilityM, CONFIG.plan.maxVisibility);
+      // The guided drive done: a few seconds on, the ending shot
+      if (guide.complete && !ending.active) {
+        endingWait += dt;
+        if (endingWait > CONFIG.ending.after) {
+          encounter.clearMessage();
+          guide.hideList();
+          ending.start();
+        }
+      }
+      ending.update(dt);
+      const visibility = ending.active
+        ? CONFIG.ending.visibility
+        : (guide.visibility ?? Math.min(segment.visibilityM, CONFIG.plan.maxVisibility));
       encounter.visibilityM = visibility;
       encounter.update(dt);
       const driven = startZ - car.group.position.z; // forward is -z
@@ -34,12 +49,14 @@ export function createFogScene({ scene, car, fog }: SceneContext): GameScene {
       fog.setLowBeamVisibility(visibility);
       fog.setFogLampBoost(car.fogLamps ? CONFIG.fogLamps.visibilityBoost : 0);
       fog.setReplay(encounter.view !== null);
+      fog.setOutside(ending.active);
       guide.update(dt);
     },
 
     dispose() {
       encounter.dispose();
       guide.dispose();
+      ending.dispose();
     },
 
     status() {

@@ -39,7 +39,7 @@ const car = new Car(camera);
 scene.add(car.group);
 
 const input = new Input(renderer.domElement, () => car.toggleBeam());
-const scenes = new SceneRunner({ scene, car, fog });
+const scenes = new SceneRunner({ scene, car, fog, road });
 
 const menu = new Menu(renderer.domElement);
 

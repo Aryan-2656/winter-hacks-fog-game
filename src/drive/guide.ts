@@ -24,6 +24,7 @@ export class Guide {
   private patchT = 0; // seconds into the fog patch
   private done = false;
   private ticked = new Set<number>(); // finished tasks, by index into ORDER
+  private listHidden = false;
   private showing = false; // the current task's instruction is on screen
   private list = document.createElement("div");
 
@@ -36,6 +37,17 @@ export class Guide {
       "position: fixed; left: 18px; top: 16px; pointer-events: none; font-family: monospace; font-size: 13px;" +
       "line-height: 1.7; color: #cfd3d6; text-shadow: 0 0 4px #000; white-space: pre; display: none;";
     document.body.insertBefore(this.list, document.getElementById("start"));
+  }
+
+  // Every task done: the ending can start
+  get complete() {
+    return this.done;
+  }
+
+  // Take the task list off the screen (the ending)
+  hideList() {
+    this.listHidden = true;
+    this.list.style.display = "none";
   }
 
   // Low-beam visibility for the fog, or null to leave it to the trip plan.
@@ -216,7 +228,7 @@ export class Guide {
       else if (i === this.stage && this.showing) lines.push(`> ${GUIDE.stages[id].label}`);
     });
     this.list.textContent = lines.join("\n");
-    this.list.style.display = this.active ? "block" : "none";
+    this.list.style.display = this.active && !this.listHidden ? "block" : "none";
   }
 
   dispose() {

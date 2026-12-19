@@ -7,6 +7,10 @@ export class Road {
   group = new THREE.Group();
   private segments: THREE.Group[] = [];
   private ground: THREE.Mesh;
+  // Roadside things that a side road can clear away: trees, and the posts on the left
+  private clearable: THREE.Object3D[] = [];
+  // Areas kept clear, in world space: a side road going off to the left (see SideRoad)
+  private clear: { xMin: number; xMax: number; zMin: number; zMax: number }[] = [];
 
   constructor() {
     const { width, segmentLength, segmentCount, dashLength, dashPeriod, postSpacing, treesPerSegment } =
@@ -57,6 +61,7 @@ export class Road {
           const r = new THREE.Mesh(reflectorGeo, reflector);
           r.position.set(side * (width / 2 + 1), 0.85, z);
           seg.add(r);
+          if (side < 0) this.clearable.push(p, r);
         }
       }
 
@@ -66,6 +71,7 @@ export class Road {
         const m = new THREE.Mesh(treeGeo, tree);
         m.position.set(side * (width / 2 + 4 + Math.random() * 10), 3, (Math.random() - 0.5) * segmentLength);
         seg.add(m);
+        this.clearable.push(m);
       }
 
       seg.position.z = segmentLength - i * segmentLength;
@@ -95,5 +101,17 @@ export class Road {
       seg.position.z = edge - wrapped;
     }
     this.ground.position.z = carZ;
+
+    // Keep the side road clear of trees and posts. Their segments move, so check every frame.
+    for (const o of this.clearable) {
+      const x = o.position.x;
+      const z = o.parent!.position.z + o.position.z;
+      o.visible = !this.clear.some((a) => x >= a.xMin && x <= a.xMax && z >= a.zMin && z <= a.zMax);
+    }
+  }
+
+  // Keep an area clear of roadside trees and posts, or pass null to clear none
+  setClearArea(area: { xMin: number; xMax: number; zMin: number; zMax: number } | null) {
+    this.clear = area ? [area] : [];
   }
 }

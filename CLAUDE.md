@@ -54,6 +54,7 @@ Controls: `W` speed up, `S` brake, `L` low/high beam, `F` fog lamps, `H` hazard 
   - A ghost replay after the braking-truck crash: an overhead view of cars at the safe speed, 60, 80 and 100 km/h braking from where your lights reached (`src/drive/ghostReplay.ts`, words in `src/story/ghosts.ts`).
   - Stopping distances everywhere come from Ishaan's `shared/stopping.ts` (IRC 66).
   - A guided second drive: after the rewind, the same road one task at a time (slow down, low beam, fog lamps, demister, distance, brake, hazards, fog patch, don't overtake), with a task list. The first drive has no help. Code in `src/drive/guide.ts`, words and order in `src/story/guide.ts`.
+  - The slow truck signals and turns off into a side road (`src/drive/sideRoad.ts`). After the guided drive, an ending shot from the roadside as the car drives off into the fog (`src/drive/ending.ts`, words in `src/story/ending.ts`).
 - **Not built:** the phone, interact (`E`), proper sound design, the other scenes, any story text beyond the lines above
 
 **About the scene system:** each scene has its own folder in `src/scenes/`. They'll play in order, and `?scene=dhaba` will jump straight to one. If you add a scene, copy how `src/scenes/fog/` is set up.

@@ -15,7 +15,8 @@ export class Car {
   group = new THREE.Group();
   speed = CONFIG.car.startSpeedKmh / 3.6; // m/s
   highBeam = false;
-  cruise = false; // holds its speed when neither W nor S is pressed (the guided drive's opening)
+  cruise = false;
+  autoKmh: number | null = null; // the ending: the car drives itself at this speed and ignores the keys // holds its speed when neither W nor S is pressed (the guided drive's opening)
   fogLamps = false; // F
   hazards = false; // H
   demister = false; // C
@@ -93,10 +94,13 @@ export class Car {
 
   update(dt: number, input: Input) {
     const c = CONFIG.car;
-    this.switches(dt, input);
+    if (this.autoKmh === null) this.switches(dt, input);
     const before = this.speed;
-    if (input.isDown("KeyW") || input.isDown("KeyS")) this.cruise = false;
-    if (input.isDown("KeyW")) this.speed += c.accel * dt;
+    if (this.autoKmh !== null) this.speed += (this.autoKmh / 3.6 - this.speed) * Math.min(1, dt);
+    else if (input.isDown("KeyW") || input.isDown("KeyS")) this.cruise = false;
+    if (this.autoKmh !== null) {
+      // driving itself: no keys
+    } else if (input.isDown("KeyW")) this.speed += c.accel * dt;
     else if (input.isDown("KeyS")) this.speed -= c.brakeDecel * dt;
     else if (!this.cruise) this.speed -= c.coastDecel * dt;
     this.speed = Math.min(Math.max(this.speed, 0), c.maxSpeedKmh / 3.6);
@@ -191,6 +195,7 @@ export class Car {
   // A fresh try: everything the player switched on is off again, and the car is back in its lane.
   resetControls() {
     this.cruise = false;
+    this.autoKmh = null;
     this.fogLamps = false;
     this.hazards = false;
     this.demister = false;
