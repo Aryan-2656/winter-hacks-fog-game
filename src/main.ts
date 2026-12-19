@@ -47,6 +47,9 @@ const mirrors = new Mirrors(car.group, fog); // the road behind, in the three mi
 const menu = new Menu(renderer.domElement);
 
 const hudEl = document.getElementById("hud")!;
+// The debug line at the bottom: only while developing, or with ?debug in the address
+const showHud = import.meta.env.DEV || new URLSearchParams(window.location.search).has("debug");
+if (!showHud) hudEl.remove();
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -71,7 +74,7 @@ renderer.setAnimationLoop(() => {
   road.update(car.group.position.z);
   fog.update(frame, car.highBeam);
 
-  hudEl.textContent = `${Math.round(car.speedKmh)} km/h · ${car.highBeam ? "HIGH" : "low"} beam · visibility ~${Math.round(fog.visibility)} m · ${scenes.id}: ${scenes.status()}`;
+  if (showHud) hudEl.textContent = `${Math.round(car.speedKmh)} km/h · ${car.highBeam ? "HIGH" : "low"} beam · visibility ~${Math.round(fog.visibility)} m · ${scenes.id}: ${scenes.status()}`;
 
   filter.update(frame);
   filter.resize();
