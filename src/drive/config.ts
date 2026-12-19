@@ -294,6 +294,7 @@ export const CONFIG = {
   overtake: {
     slowSpeed: 6.5, // m/s
     turnOffAfter: 26, // seconds behind it before it turns off the road, so waiting works
+    behindWithin: 100, // metres: waiting this far back (a long gap is right in fog) still counts
     length: 7.6,
   },
 
@@ -308,17 +309,23 @@ export const CONFIG = {
     carBack: 1.95, // from your car's origin to your rear bumper
   },
 
-  // When the tips show (words in src/story/tips.ts)
-  coach: {
-    brakeWithin: 90, // metres: "brake now" when the truck ahead is braking this close
-    oncomingWithin: 120, // metres: "get back in your lane" when a car coming the other way is this close
-    truckSeenWithin: 110, // metres: "tail lights ahead" when the truck first gets this close
-    slowSeenWithin: 110,
-    stoppedAfter: 2, // seconds stopped on the road before the hazards tip
-    mistAbove: 0.45, // windscreen mist level for the demister tip
-    tooFastBy: 8, // km/h over the safe speed for this fog...
-    tooFastAfter: 3, // ...for this many seconds before the tip
-    fogLampsAfter: 8, // seconds into the drive before the fog lamps tip
+  // The guided drive (words and order in src/story/guide.ts)
+  guide: {
+    visibility: 60, // metres on low beam for the whole guided drive, so every player gets the same fog
+    startKmh: 90, // the car starts too fast, on high beam, with the windscreen misting up
+    startMist: 0.35,
+    introSeconds: 3, // the opening line before the first task
+    gapSeconds: 1.2, // pause between one task finishing and the next appearing
+    slowHold: 2.5, // seconds at or under the safe speed to finish "slow down"
+    mistClear: 0.1, // windscreen mist level that counts as clear
+    steadySeconds: 8, // seconds of steady driving before the truck comes
+    steadyMinKmh: 25,
+    patchClear: 170, // metres of visibility while the fog patch thins
+    patchClearSeconds: 9,
+    patchWall: 35, // metres when it closes in again
+    patchWallSeconds: 5,
+    pullAwayKmh: 25,
+    marginKmh: 3, // how far over the safe speed still counts as at it
   },
 
   // The reaction test before the drive.

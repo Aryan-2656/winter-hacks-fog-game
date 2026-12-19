@@ -10,6 +10,7 @@ import { DRIVES } from "../story/drives";
 import { HAZARDS } from "../story/hazards";
 import { horn } from "../audio/cabin";
 import { RunLog, reactionForStopping } from "./runLog";
+import { GUIDE } from "../story/guide";
 import { GhostReplay } from "./ghostReplay";
 
 // The things that happen on the road, one after another, in the fog.
@@ -90,6 +91,8 @@ export class Encounter {
   private replay: GhostReplay;
   private log = new RunLog();
   visibilityM = 60; // the fog scene keeps this up to date, for the run summary
+  hold = false; // the guided drive holds the next truck back until the player is ready for it
+  private cleanRun = false; // the first drive ended without a crash: rewind into the guided drive
   private truckBraking = false;
   private startZ: number;
 
@@ -139,6 +142,11 @@ export class Encounter {
   // For the tips: is the player driving (not crashed, replaying, rewinding or reading a caption)?
   get driving() {
     return !["crashed", "replay", "rewinding", "caption", "finished"].includes(this.phase);
+  }
+
+  // What's happening, for the guided drive
+  get state() {
+    return this.phase;
   }
 
   get truckBrakingAhead() {
@@ -241,7 +249,7 @@ export class Encounter {
 
     switch (this.phase) {
       case "waiting":
-        if (car.speedKmh > 15) this.timer -= dt;
+        if (car.speedKmh > 15 && !this.hold) this.timer -= dt;
         if (this.timer <= 0) {
           if (this.kind === "brake") {
             this.truck.place(CONFIG.road.laneX, car.group.position.z - c.carFront - c.spawnGap);
@@ -363,7 +371,8 @@ export class Encounter {
         if (p >= 1) {
           this.effect.stop();
           const lines = REWIND.retryLines;
-          this.screen.caption(lines[Math.min(this.attempt - 1, lines.length - 1)]);
+          this.screen.caption(this.cleanRun ? GUIDE.cleanFirstDrive : lines[Math.min(this.attempt - 1, lines.length - 1)]);
+          this.cleanRun = false;
           this.timer = 0;
           this.phase = "caption";
         }
@@ -413,9 +422,10 @@ export class Encounter {
       this.slowSpeed += 2.5 * dt;
       s.x = Math.max(s.x - 1.6 * dt, -8); // off onto a side road on the left
     }
-    s.z -= this.slowSpeed * dt;
-
     const gap = car.group.position.z - CONFIG.truck.carFront - s.z; // positive while you are behind it
+    // If you're slower than it, it waits out of sight ahead instead of driving away for good
+    if (!leaving) this.slowSpeed = gap > CONFIG.truck.spawnGap ? Math.min(O.slowSpeed, car.speed * 0.7) : O.slowSpeed;
+    s.z -= this.slowSpeed * dt;
     if (this.hits(s.x, s.z - O.length, s.z, 1.25)) {
       const rear = Math.abs(car.group.position.x - s.x) < 0.8;
       this.crashWith(
@@ -424,7 +434,7 @@ export class Encounter {
       );
       return;
     }
-    if (!leaving && gap > 0 && gap < 60 && Math.abs(car.group.position.x - s.x) < 2.2) this.behindTime += dt;
+    if (!leaving && gap > 0 && gap < O.behindWithin && Math.abs(car.group.position.x - s.x) < 2.2) this.behindTime += dt;
     if (!leaving && this.behindTime > O.turnOffAfter) this.phase = "slowLeaving";
 
     // Past it (you overtook), or it is far ahead and out of the way (it turned off)
@@ -436,9 +446,13 @@ export class Encounter {
         // The scene is over: no more cars, just a line on the screen
         for (const t of this.traffic) t.hide();
         this.follower.hide();
-        this.screen.say(HAZARDS.endLine);
+        this.screen.say(GUIDE.finished);
         this.phase = "finished";
-      } else this.phase = "waiting";
+      } else {
+        // A clean first drive: rewind into the guided one
+        this.cleanRun = true;
+        this.startRewind();
+      }
     }
   }
 

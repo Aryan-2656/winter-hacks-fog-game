@@ -15,6 +15,7 @@ export class Car {
   group = new THREE.Group();
   speed = CONFIG.car.startSpeedKmh / 3.6; // m/s
   highBeam = false;
+  cruise = false; // holds its speed when neither W nor S is pressed (the guided drive's opening)
   fogLamps = false; // F
   hazards = false; // H
   demister = false; // C
@@ -80,6 +81,10 @@ export class Car {
     return this.speed * 3.6;
   }
 
+  setHighBeam(on: boolean) {
+    if (this.highBeam !== on) this.toggleBeam();
+  }
+
   toggleBeam() {
     this.highBeam = !this.highBeam;
     this.applyBeam();
@@ -90,9 +95,10 @@ export class Car {
     const c = CONFIG.car;
     this.switches(dt, input);
     const before = this.speed;
+    if (input.isDown("KeyW") || input.isDown("KeyS")) this.cruise = false;
     if (input.isDown("KeyW")) this.speed += c.accel * dt;
     else if (input.isDown("KeyS")) this.speed -= c.brakeDecel * dt;
-    else this.speed -= c.coastDecel * dt;
+    else if (!this.cruise) this.speed -= c.coastDecel * dt;
     this.speed = Math.min(Math.max(this.speed, 0), c.maxSpeedKmh / 3.6);
 
     this.steer(dt);
@@ -184,6 +190,7 @@ export class Car {
 
   // A fresh try: everything the player switched on is off again, and the car is back in its lane.
   resetControls() {
+    this.cruise = false;
     this.fogLamps = false;
     this.hazards = false;
     this.demister = false;

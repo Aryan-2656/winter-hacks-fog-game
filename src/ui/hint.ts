@@ -43,7 +43,3 @@ export function hideHint() {
 export function tickHint() {
   if (el && current && performance.now() > hideAt) hideHint();
 }
-
-export function hintShowing() {
-  return current !== "";
-}

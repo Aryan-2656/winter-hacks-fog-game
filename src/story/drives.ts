@@ -13,5 +13,5 @@ export const DRIVES = {
   // From this try on, getting past the slow truck ends the scene, whether you wait behind it until it
   // turns off or you overtake it. Before that, the drive carries on with the next truck, as in the
   // plain drive. The line shown then is in hazards.ts.
-  endFromTry: 2,
+  endFromTry: 2, // must match GUIDE.guidedFromTry in guide.ts
 };
