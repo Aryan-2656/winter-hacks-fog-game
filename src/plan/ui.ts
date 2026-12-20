@@ -9,6 +9,7 @@ import { stoppingBreakdown } from "../../shared/stopping";
 import type { Corridor, PlanInput, RoadCondition, VehicleClass } from "../../shared/types";
 import { loadForecast, type ForecastResult } from "./forecast";
 import { buildLedger, countByProvenance } from "./ledger";
+import { getCoachLines, loadLastRun, type CoachLines } from "./lastrun";
 import { GUESS_SPEED_KMH, parseGuess, parseReaction, saveSession } from "./session";
 import { clockWithDay } from "./time";
 import { buildTripCard } from "./tripcard";
@@ -32,6 +33,8 @@ interface State {
   guessDone: boolean; // locked in or skipped
   preferredISO: string | null; // a departure the player typed in a sentence
   intakeNote: string; // what the sentence was understood as
+  hasLastRun: boolean; // the player has just finished a drive
+  coach: CoachLines | null; // its debrief, once it has arrived
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -61,6 +64,8 @@ export function mountPlanner(root: HTMLElement): void {
     guessDone: false,
     preferredISO: null,
     intakeNote: "",
+    hasLastRun: false,
+    coach: null,
   };
 
   const reaction = () => parseReaction(state.reactionText) ?? 2.5;
@@ -75,7 +80,9 @@ export function mountPlanner(root: HTMLElement): void {
   function render() {
     root.replaceChildren();
     const page = el("main", "planner");
-    page.append(el("h1", "", WORDS.title), el("p", "intro", WORDS.intro));
+    page.append(el("h1", "", WORDS.title));
+    if (state.hasLastRun) page.append(renderLastDrive());
+    page.append(el("p", "intro", WORDS.intro));
     // Always there: the simulation, for anyone who wants to go straight to the drive
     page.append(el("a", "button", WORDS.simulation, { href: GAME_URL }), renderIntake(), renderForm());
     if (state.forecast && state.search) page.append(renderResult());
@@ -95,6 +102,21 @@ export function mountPlanner(root: HTMLElement): void {
     sel.addEventListener("change", () => onChange(sel.value));
     wrap.append(sel);
     return wrap;
+  }
+
+  // ---- The coach's debrief of the drive just finished ----
+
+  function renderLastDrive() {
+    const L = WORDS.lastDrive;
+    const box = el("section", "lastdrive", "", { "aria-live": "polite" });
+    box.append(el("h2", "", L.heading));
+    if (!state.coach) {
+      box.append(el("p", "hint", L.reading));
+      return box;
+    }
+    for (const line of state.coach.lines) box.append(el("p", "", line));
+    box.append(el("p", "hint", L[state.coach.source]));
+    return box;
   }
 
   // ---- Describe the trip in a sentence ----
@@ -419,5 +441,13 @@ export function mountPlanner(root: HTMLElement): void {
     return box;
   }
 
+  const lastRun = loadLastRun();
+  if (lastRun) {
+    state.hasLastRun = true;
+    void getCoachLines(lastRun).then((c) => {
+      state.coach = c;
+      render();
+    });
+  }
   render();
 }

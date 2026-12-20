@@ -47,3 +47,5 @@ button.quiet { border-color: #2a2d30; color: #8d9296; }
 .intake .row { align-items: end; }
 .intake .field { flex: 1 1 260px; margin: 0; }
 .message { border-left: 2px solid #4a4e52; padding-left: 12px; }
+.lastdrive { margin: 0 0 28px; padding-bottom: 8px; border-bottom: 1px solid #2a2d30; }
+.lastdrive h2 { margin-top: 0; border-top: 0; padding-top: 0; }

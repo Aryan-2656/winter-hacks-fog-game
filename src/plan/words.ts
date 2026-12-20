@@ -83,6 +83,13 @@ export const WORDS = {
     notClaims: "This does not predict the weather, teach driving skill or reduce accidents. It makes one calculation visible.",
   },
 
+  lastDrive: {
+    heading: "Your last drive",
+    reading: "reading your drive...",
+    ai: "Written by an AI model. Every number in it was checked against the stopping-distance calculation before it was shown.",
+    template: "Written from the calculation by a fixed template. No AI model was used.",
+    local: "The coach service could not be reached, so this was written on your device from the calculation. No AI model was used.",
+  },
   intake: {
     label: "or describe the trip in a sentence",
     placeholder: "Delhi to Karnal at 11pm in my car, it's drizzling",
