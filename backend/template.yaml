@@ -7,10 +7,10 @@ Description: >
 Parameters:
   AllowedOrigins:
     Type: CommaDelimitedList
-    Default: http://localhost:5173
+    Default: http://localhost:5173,https://main.d1x99ucv4nom4r.amplifyapp.com
     Description: >
       Web origins allowed to call the API (CORS). Comma separated, no trailing slash.
-      Add the Amplify address once there is one, for example http://localhost:5173,https://main.xxxx.amplifyapp.com
+      The default is local development plus the Amplify site. Add any other address the game is served from.
 
 Globals:
   Function:
