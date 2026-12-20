@@ -196,19 +196,20 @@ body.in-menu #hint {
 }
 
 #start .road-row {
+  max-width: 1000px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 #start button.road {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 210px;
+  width: 176px;
   margin: 0;
-  padding: 16px 16px;
+  padding: 14px 12px;
   border-color: #3a3e42;
   letter-spacing: 0.04em;
   text-align: center;
