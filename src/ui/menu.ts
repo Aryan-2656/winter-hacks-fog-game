@@ -2,6 +2,8 @@ import "./menu.css";
 import { MENU } from "../story/menu";
 import { getTonight, type Tonight } from "../plan/tonight";
 import { forecastLines } from "../plan/briefing";
+import { loadSession, type PlanSession } from "../plan/session";
+import { setGuess } from "../drive/runLog";
 
 // The start of the game, and the pause screen you get when you press Esc.
 //   about this simulation -> title screen -> "start driving" -> black, a short briefing -> "press S to drive"
@@ -25,6 +27,7 @@ export class Menu {
     document.body.append(this.fade);
 
     // Start fetching tonight's forecast now, so it is usually back by the briefing. Never waited for.
+    setGuess(loadSession()?.guessM ?? null); // the planner's guess, for the run summary
     getTonight().then((t) => (this.tonight = t), () => {});
 
     document.addEventListener("pointerlockchange", () => {
@@ -81,10 +84,30 @@ export class Menu {
       this.make("h1", "headline", MENU.headline),
       this.make("p", "description", MENU.description),
     ];
+    const plan = loadSession();
+    if (plan) parts.push(this.planSummary(plan));
     const button = this.make("button", "", MENU.start);
     button.addEventListener("click", () => this.startBriefing());
-    parts.push(button, this.controls(), this.make("div", "footer", MENU.footer));
+    // The planner is its own page: it saves the trip and the guess, and links back here
+    const planner = this.make("a", "link", plan ? MENU.changePlan : MENU.plan) as HTMLAnchorElement;
+    planner.href = "./";
+    parts.push(button, planner, this.controls(), this.make("div", "footer", MENU.footer));
     this.root.replaceChildren(...parts);
+  }
+
+  // What the player planned on the planner page, and their guess, which the run is compared with
+  private planSummary(plan: PlanSession) {
+    const route = plan.corridor
+      .split("-")
+      .map((w) => w[0].toUpperCase() + w.slice(1))
+      .join(" to ");
+    const time = new Date(plan.departureISO).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
+    const box = this.make("div", "plan");
+    box.append(this.make("div", "", MENU.yourPlan.replace("{route}", route).replace("{time}", time)));
+    if (plan.guessM !== null) {
+      box.append(this.make("div", "", MENU.yourGuess.replace("{m}", String(plan.guessM)).replace("{kmh}", String(plan.guessSpeedKmh))));
+    }
+    return box;
   }
 
   // What the simulation is for, and a few facts about the roads it's set on

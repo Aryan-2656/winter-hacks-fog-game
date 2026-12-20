@@ -100,6 +100,7 @@ export const WORDS = {
   },
 
   start: "start the drive",
+  simulation: "go to the simulation", // the button at the top of the page, for going straight to the drive
   startHint: "Your road, vehicle and guess are kept for the drive.",
   back: "back",
 } as const;

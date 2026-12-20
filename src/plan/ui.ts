@@ -17,7 +17,7 @@ import { fill, WORDS } from "./words";
 const HOUR_MS = 3600 * 1000;
 const SEARCH_HOURS = 12;
 const STEP_MIN = 30;
-const GAME_URL = "./"; // the game is the site's front page
+const GAME_URL = "./sim.html"; // the simulation (the planner is the front page)
 
 interface State {
   corridor: Corridor;
@@ -75,7 +75,9 @@ export function mountPlanner(root: HTMLElement): void {
   function render() {
     root.replaceChildren();
     const page = el("main", "planner");
-    page.append(el("h1", "", WORDS.title), el("p", "intro", WORDS.intro), renderIntake(), renderForm());
+    page.append(el("h1", "", WORDS.title), el("p", "intro", WORDS.intro));
+    // Always there: the simulation, for anyone who wants to go straight to the drive
+    page.append(el("a", "button", WORDS.simulation, { href: GAME_URL }), renderIntake(), renderForm());
     if (state.forecast && state.search) page.append(renderResult());
     root.append(page);
   }

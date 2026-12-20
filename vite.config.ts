@@ -1,10 +1,10 @@
 import { defineConfig } from "vitest/config";
 
-// Two pages: the game (index.html) and the planner (plan.html).
+// Two pages: the planner is the front page (index.html) and the simulation is behind a button (sim.html).
 export default defineConfig({
   build: {
     rollupOptions: {
-      input: { main: "index.html", plan: "plan.html" },
+      input: { main: "index.html", sim: "sim.html" },
     },
   },
   test: {

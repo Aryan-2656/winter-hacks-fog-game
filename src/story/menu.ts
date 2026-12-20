@@ -24,6 +24,11 @@ export const MENU = {
   description:
     "A short game about driving at night in winter fog, and the few seconds you get when something appears in front of you. Every danger in it is real.",
   start: "start driving",
+  plan: "back to the planner", // the front page: a trip, a departure time, a guess of your stopping distance
+  // Shown on the title screen when the player has planned a trip. {route} and {time} are filled in.
+  yourPlan: "your plan: {route}, leaving {time}",
+  yourGuess: "you guessed {m} m to stop from {kmh} km/h",
+  changePlan: "change plan",
   footer: "best with headphones",
 
   // After "start driving": black, then these lines one at a time, then the button to drive
