@@ -140,5 +140,5 @@ In dev, `window.__car` and `window.__input` are exposed for testing. Mouse look 
 - Anything we didn't make (model, sound, font, image) goes in `CREDITS.md` in the same commit, with author, link and license. Check the license first, prefer CC0.
 - It's an awareness game. Never claim it reduces accidents, never reward speeding, no gore, no "based on a true story". Show the safety lessons through what happens, never lecture.
 - Stopping distances should be realistic: reaction distance + braking distance.
-- The game has no name yet. Don't make one up.
+- The game is called **Fogbound**. Use that name in anything player-facing.
 - Submissions close at midnight IST at the end of 20 Dec 2026. Hosted on AWS Amplify, with Lambda + DynamoDB for the end-of-game counter.

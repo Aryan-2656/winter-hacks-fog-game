@@ -26,6 +26,7 @@ export const MENU = {
     next: "continue",
   },
 
+  name: "fogbound",
   place: "north india · december",
   headline: "The fog came down an hour ago.\nYou just want to get home.",
   description:

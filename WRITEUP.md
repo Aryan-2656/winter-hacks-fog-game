@@ -1,4 +1,4 @@
-# Writeup (draft)
+# Fogbound: writeup (draft)
 
 Draft for the submission form. Fill the `[ ]` blanks, cut what doesn't fit the form's limits.
 Every number below was checked against the repo or a cited source. Nothing here claims the game reduces accidents.

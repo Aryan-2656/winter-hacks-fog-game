@@ -122,6 +122,7 @@ export class Menu {
 
   private renderTitle() {
     const parts: HTMLElement[] = [
+      this.make("div", "gamename", MENU.name),
       this.make("div", "place", MENU.place),
       this.make("h1", "headline", MENU.headline),
       this.make("p", "description", MENU.description),
