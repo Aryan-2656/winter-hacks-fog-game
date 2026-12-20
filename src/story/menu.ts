@@ -52,7 +52,7 @@ export const MENU = {
     clearFromM: 1000, // at or above this the night counts as clear
     clear: "Clear tonight. This is what a foggy night on this road looks like.",
     fallback: "A typical December night: visibility under 60 metres.", // no real forecast: don't call it tonight's
-    source: "forecast: Open-Meteo, via our AWS backend",
+    source: "Weather data by Open-Meteo.com, via our AWS backend",
   },
   briefingFirst: 0.8, // seconds before the first line
   briefingEach: 1.6, // seconds between lines
