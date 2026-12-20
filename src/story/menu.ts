@@ -27,11 +27,21 @@ export const MENU = {
   footer: "best with headphones",
 
   // After "start driving": black, then these lines one at a time, then the button to drive
+  // The middle line is the forecast: see `forecast` below. It is filled in when it fades in, so a slow
+  // network never holds the briefing up.
   briefing: [
     "Delhi to Karnal, on NH-44.",
-    "Saturday, 11:10 at night. Dense fog on the highway.",
-    "Visibility is under 60 metres.",
+    "{forecast}",
+    "Saturday, 11:10 at night.",
   ],
+  forecast: {
+    lead: "Forecast tonight: visibility", // + "150 m near Panipat, 80 m near Karnal."
+    part: "{m} m near {place}",
+    clearFromM: 1000, // at or above this the night counts as clear
+    clear: "Clear tonight. This is what a foggy night on this road looks like.",
+    fallback: "A typical December night: visibility under 60 metres.", // no real forecast: don't call it tonight's
+    source: "forecast: Open-Meteo, via our AWS backend",
+  },
   briefingFirst: 0.8, // seconds before the first line
   briefingEach: 1.6, // seconds between lines
   briefingHold: 1.4, // after the last line, before the button to drive

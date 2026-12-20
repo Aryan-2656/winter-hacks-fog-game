@@ -1,5 +1,7 @@
 import "./menu.css";
 import { MENU } from "../story/menu";
+import { getTonight, type Tonight } from "../plan/tonight";
+import { forecastLines } from "../plan/briefing";
 
 // The start of the game, and the pause screen you get when you press Esc.
 //   about this simulation -> title screen -> "start driving" -> black, a short briefing -> "press S to drive"
@@ -15,11 +17,15 @@ export class Menu {
   private step: Step = "about";
   private started = false; // the drive has begun at least once: Esc now shows the pause screen
   private timers: number[] = [];
+  private tonight: Tonight | null = null; // tonight's forecast, once it has arrived. null until then
 
   constructor(private canvas: HTMLCanvasElement) {
     this.fade.style.cssText =
       "position: fixed; inset: 0; background: #000; pointer-events: none; opacity: 0; z-index: 30;";
     document.body.append(this.fade);
+
+    // Start fetching tonight's forecast now, so it is usually back by the briefing. Never waited for.
+    getTonight().then((t) => (this.tonight = t), () => {});
 
     document.addEventListener("pointerlockchange", () => {
       this.playing = document.pointerLockElement === this.canvas;
@@ -127,14 +133,24 @@ export class Menu {
     const box = this.make("div", "briefing");
     this.root.replaceChildren(box);
     MENU.briefing.forEach((line, i) => {
-      const p = this.make("p", "line", line);
+      const p = this.make("p", line === "{forecast}" ? "line forecast" : "line", line === "{forecast}" ? "" : line);
       box.append(p);
-      this.later(MENU.briefingFirst + i * MENU.briefingEach, () => p.classList.add("shown"));
+      this.later(MENU.briefingFirst + i * MENU.briefingEach, () => {
+        if (line === "{forecast}") this.showForecast(p); // uses whatever has arrived by now, else the fallback
+        p.classList.add("shown");
+      });
     });
     const skip = this.make("div", "hint", MENU.skipHint);
     skip.id = "skip-hint";
     this.root.append(skip);
     this.later(MENU.briefingFirst + MENU.briefing.length * MENU.briefingEach + MENU.briefingHold, () => this.ready());
+  }
+
+  // Fills the forecast line (and, for a real forecast, the small source line under it)
+  private showForecast(p: HTMLElement) {
+    const { line, source } = forecastLines(this.tonight);
+    p.textContent = line;
+    if (source && !p.querySelector(".source")) p.append(this.make("div", "source", source));
   }
 
   // The last screen before the drive, under the briefing: S, Enter or the button locks the mouse and
@@ -144,6 +160,8 @@ export class Menu {
     this.timers.forEach(clearTimeout);
     this.timers = [];
     this.step = "ready";
+    const forecast = this.root.querySelector<HTMLElement>(".line.forecast");
+    if (forecast && !forecast.textContent) this.showForecast(forecast); // skipped before its turn
     this.root.querySelectorAll(".line").forEach((p) => p.classList.add("shown"));
     this.root.querySelector("#skip-hint")?.remove();
     const button = this.make("button", "", MENU.drive);
