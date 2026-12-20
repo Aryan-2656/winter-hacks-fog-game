@@ -66,12 +66,24 @@ export class Menu {
     this.timers.push(window.setTimeout(fn, seconds * 1000));
   }
 
+  // A touch screen with no mouse: the drive can't be played there
+  private needsLaptop =
+    window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches;
+
+  private renderNeedsLaptop() {
+    const N = MENU.needsLaptop;
+    const planner = this.make("a", "link", N.planner) as HTMLAnchorElement;
+    planner.href = "./";
+    this.root.replaceChildren(this.make("h1", "headline", N.headline), this.make("p", "description", N.text), planner);
+  }
+
   private render() {
     document.body.classList.toggle("in-menu", !this.playing);
     this.root.style.display = this.playing ? "none" : "flex";
     this.root.classList.toggle("dark", this.step === "about" || this.step === "briefing" || this.step === "ready");
     if (this.playing) return;
 
+    if (this.needsLaptop) return this.renderNeedsLaptop();
     if (this.started) return this.renderPause();
     if (this.step === "about") return this.renderAbout();
     if (this.step === "title") return this.renderTitle();

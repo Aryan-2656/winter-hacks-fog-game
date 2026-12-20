@@ -1,5 +1,12 @@
 // All the words on the start menu and the pause screen. Change them freely.
 export const MENU = {
+  // Shown instead of the game on a phone or tablet: it needs a keyboard and a mouse
+  needsLaptop: {
+    headline: "This one needs a laptop.",
+    text: "The drive uses the keyboard (W, S, L, F, H, C, A, D) and the mouse, and sounds best with headphones. Open this page on a laptop to drive it.",
+    planner: "plan a trip here instead",
+  },
+
   // The first screen: what this is and why it exists, before the title
   about: {
     label: "about this simulation",
